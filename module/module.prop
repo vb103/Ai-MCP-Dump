@@ -1,0 +1,6 @@
+id=aimcpdump
+name=Ai-MCP-Dump
+version=v0.1.0
+versionCode=1
+author=Ai-MCP-Dump
+description=Privilege-separated Android memory inspection & dump agent designed to run over AltDusB with PC MCP server

@@ -1,0 +1,12 @@
+[package]
+name = "ai-dump-protocol"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Shared RPC protocol, framing, maps parser, and AOB matcher for Ai-MCP-Dump"
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true

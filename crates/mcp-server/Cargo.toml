@@ -1,0 +1,13 @@
+[package]
+name = "ai-dump-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "PC-side MCP stdio server connecting AI clients to ai-dump-agent over AltDusB/ADB"
+
+[dependencies]
+ai-dump-protocol.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true

@@ -1,0 +1,13 @@
+# Unprivileged RPC frame-parsing worker domain (modeled after AltDusB altdusb_net).
+# KernelSU policy loader expects explicit type names instead of TE 'self'.
+type aimcpdump_worker domain
+allow aimcpdump_worker aimcpdump_worker process { fork sigchld }
+allow aimcpdump_worker aimcpdump_worker fd use
+allow aimcpdump_worker ksu fd use
+allow aimcpdump_worker aimcpdump_worker unix_stream_socket { read write getattr getopt setopt ioctl shutdown }
+allow aimcpdump_worker ksu unix_stream_socket { read write getattr getopt setopt ioctl shutdown }
+allow aimcpdump_worker ksu tcp_socket { read write getattr getopt setopt ioctl shutdown }
+allow aimcpdump_worker system_file file { read open getattr map }
+allow aimcpdump_worker system_lib_file file { read open getattr map }
+allow aimcpdump_worker null_device chr_file { read write getattr }
+allow aimcpdump_worker random_device chr_file { read open getattr }

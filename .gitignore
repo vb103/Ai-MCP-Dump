@@ -1,0 +1,8 @@
+/target
+/dist
+/artifacts
+*.zip
+*.zip.sha256
+mcp_config.local.json
+.DS_Store
+Thumbs.db
