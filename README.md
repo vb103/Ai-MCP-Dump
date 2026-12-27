@@ -1,4 +1,22 @@
+<div align="center">
+
 # Ai-MCP-Dump
+
+**面向 Android ARM64 的 AI 驱动内存检查与 Dump 工具链。**
+
+基于 Rust 构建，集成 MCP 工具、KernelSU 特权分离架构与多设备连接能力，让 AI 客户端能够辅助完成进程检查、内存读写、AOB 特征码扫描及模块 Dump。
+
+[![GitHub Stars](https://img.shields.io/github/stars/vb103/Ai-MCP-Dump?style=flat&logo=github&label=Stars)](https://github.com/vb103/Ai-MCP-Dump/stargazers)
+[![GitHub Forks](https://img.shields.io/github/forks/vb103/Ai-MCP-Dump?style=flat&logo=github&label=Forks)](https://github.com/vb103/Ai-MCP-Dump/forks)
+[![GitHub Issues](https://img.shields.io/github/issues/vb103/Ai-MCP-Dump?style=flat&logo=github&label=Issues)](https://github.com/vb103/Ai-MCP-Dump/issues)
+[![License](https://img.shields.io/github/license/vb103/Ai-MCP-Dump?style=flat&label=License)](https://github.com/vb103/Ai-MCP-Dump)
+
+**Rust · Android ARM64 · KernelSU · MCP · ADB / AltDusB**
+
+[功能与架构](#架构) · [构建指南](#构建) · [使用说明](#使用方式-a-pc-移动热点--局域网多设备自动发现推荐) · [MCP 工具](#mcp-工具清单)
+
+</div>
+
 
 基于 Rust 的双端 Android 内存检查与 Dump 工具，结合 [LSPosed/AltDusB](https://github.com/LSPosed/AltDusB) 的加密 ADB/KernelSU 架构与 [DreamFekk/Andriod_UnrealMemoryTools_Mcp](https://github.com/DreamFekk/Andriod_UnrealMemoryTools_Mcp) 的 MCP 工具链设计。
 
