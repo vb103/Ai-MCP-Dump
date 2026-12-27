@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "target/release/ai-dump-mcp.exe",
+      "runtimeArgs": ["web", "--port", "18788"],
+      "port": 18788
+    }
+  ]
+}

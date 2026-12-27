@@ -3,247 +3,504 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Ai-MCP-Dump 工作台</title>
+<title>Ai-MCP-Dump · 工作台</title>
 <style>
 :root {
-  --bg: #0f1115;
-  --panel: #161922;
-  --panel-2: #1c202c;
-  --border: #262c3d;
-  --text: #e6eaf2;
-  --muted: #8b95ab;
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --ok: #10b981;
-  --warn: #f59e0b;
-  --danger: #ef4444;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --bg: #f5f6fa;
+  --surface: #ffffff;
+  --surface-2: #f9fafb;
+  --surface-3: #f1f3f9;
+  --border: #e5e7eb;
+  --border-strong: #d1d5db;
+  --text: #111827;
+  --text-2: #374151;
+  --muted: #6b7280;
+  --faint: #9ca3af;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: #eef2ff;
+  --accent-text: #4338ca;
+  --ok: #059669;
+  --ok-soft: #ecfdf5;
+  --warn: #d97706;
+  --warn-soft: #fffbeb;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, .05);
+  --shadow: 0 1px 3px rgba(16, 24, 40, .07), 0 1px 2px rgba(16, 24, 40, .04);
+  --shadow-lg: 0 12px 32px rgba(16, 24, 40, .14);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --sidebar-w: 232px;
+}
+[data-theme="dark"] {
+  --bg: #0b0d12;
+  --surface: #12151d;
+  --surface-2: #171b25;
+  --surface-3: #1d2230;
+  --border: #232938;
+  --border-strong: #323a4d;
+  --text: #e8ebf2;
+  --text-2: #c3c9d6;
+  --muted: #8b93a7;
+  --faint: #606a80;
+  --accent: #6366f1;
+  --accent-hover: #818cf8;
+  --accent-soft: rgba(99, 102, 241, .14);
+  --accent-text: #a5b4fc;
+  --ok: #34d399;
+  --ok-soft: rgba(16, 185, 129, .12);
+  --warn: #fbbf24;
+  --warn-soft: rgba(245, 158, 11, .12);
+  --danger: #f87171;
+  --danger-soft: rgba(239, 68, 68, .12);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow: 0 1px 3px rgba(0, 0, 0, .35);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, .55);
 }
 * { box-sizing: border-box; }
 html, body {
   margin: 0; height: 100%;
   background: var(--bg); color: var(--text);
-  font-family: var(--sans); font-size: 13px; line-height: 1.5;
+  font-family: var(--sans); font-size: 13.5px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
-.app { display: grid; grid-template-rows: 52px 1fr; height: 100vh; }
-header {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 0 18px; background: var(--panel); border-bottom: 1px solid var(--border);
-  gap: 12px;
+::selection { background: var(--accent-soft); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- Layout ---------- */
+.app { display: grid; grid-template-columns: var(--sidebar-w) 1fr; height: 100vh; }
+.sidebar {
+  background: var(--surface); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; min-height: 0;
 }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; letter-spacing: 0.2px; }
-.brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px rgba(59,130,246,.65); }
-.top-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.pill {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 4px 10px; border-radius: 999px;
-  background: var(--panel-2); border: 1px solid var(--border);
-  color: var(--muted); font-size: 12px; cursor: pointer;
+.sidebar-brand {
+  display: flex; align-items: center; gap: 10px; padding: 18px 18px 16px;
+  border-bottom: 1px solid var(--border);
 }
-.pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
-.pill.online .dot { background: var(--ok); }
-.pill.online { color: var(--text); }
-.shell { display: grid; grid-template-columns: 184px 1fr; min-height: 0; }
-nav {
-  background: var(--panel); border-right: 1px solid var(--border);
-  padding: 12px 10px; display: flex; flex-direction: column; gap: 4px;
+.logo {
+  width: 34px; height: 34px; border-radius: 10px; flex: none;
+  background: linear-gradient(135deg, #6366f1, #4f46e5 55%, #7c3aed);
+  display: grid; place-items: center; color: #fff;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, .35);
 }
+.logo svg { width: 18px; height: 18px; }
+.brand-name { font-weight: 700; font-size: 14.5px; letter-spacing: -.01em; line-height: 1.2; }
+.brand-sub { font-size: 11px; color: var(--muted); }
+.sidebar-section {
+  padding: 14px 12px 4px; font-size: 10.5px; font-weight: 600;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--faint);
+}
+nav { padding: 4px 10px 12px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
 nav button {
-  text-align: left; border: 0; background: transparent; color: var(--muted);
-  padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 13px;
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  border: 0; background: transparent; color: var(--muted);
+  padding: 8px 10px; border-radius: var(--radius-sm); cursor: pointer;
+  font-size: 13px; font-family: inherit; font-weight: 500;
   transition: background .12s, color .12s;
 }
-nav button:hover { background: var(--panel-2); color: var(--text); }
-nav button.active { background: rgba(59,130,246,.16); color: #93c5fd; font-weight: 500; }
-main { overflow: auto; padding: 18px 22px; min-height: 0; }
-.tab { display: none; flex-direction: column; gap: 14px; max-width: 1280px; }
-.tab.active { display: flex; }
+nav button svg { width: 16px; height: 16px; flex: none; opacity: .8; }
+nav button:hover { background: var(--surface-3); color: var(--text); }
+nav button.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+nav button.active svg { opacity: 1; }
+.sidebar-foot {
+  margin-top: auto; padding: 12px 14px; border-top: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.side-foot-row { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+.side-foot-row .mono { color: var(--text-2); }
+
+.main-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.topbar {
+  height: 58px; flex: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 0 24px; background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); min-width: 0; }
+.crumb b { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crumb .sep { color: var(--faint); }
+.top-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 12px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  color: var(--muted); font-size: 12px; cursor: pointer; max-width: 300px;
+  transition: border-color .12s, background .12s;
+}
+.pill:hover { border-color: var(--border-strong); background: var(--surface-3); }
+.pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: none; }
+.pill.online .dot { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+.pill.online { color: var(--text); }
+.pill span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn {
+  width: 34px; height: 34px; border-radius: var(--radius-sm); flex: none;
+  display: grid; place-items: center; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+  transition: background .12s, color .12s;
+}
+.icon-btn:hover { background: var(--surface-3); color: var(--text); }
+.icon-btn svg { width: 16px; height: 16px; }
+[data-theme="dark"] .sun-icon { display: none; }
+[data-theme="light"] .moon-icon, :root:not([data-theme="dark"]) .moon-icon { display: none; }
+
+main { overflow: auto; padding: 24px 28px 40px; min-height: 0; }
+.page { display: none; flex-direction: column; gap: 16px; max-width: 1360px; animation: fadein .18s ease; }
+.page.active { display: flex; }
+@keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.page-head h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.page-head p { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; }
+
+/* ---------- Cards & buttons ---------- */
 .card {
-  background: var(--panel); border: 1px solid var(--border);
-  border-radius: 10px; padding: 14px 16px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow-sm);
 }
-.card-title { font-size: 13px; font-weight: 600; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
-.device-card {
-  background: var(--panel-2); border: 1px solid var(--border);
-  border-radius: 9px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;
-}
-.device-card.selected { border-color: var(--ok); box-shadow: 0 0 0 1px rgba(16,185,129,.25); }
-.device-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 600; }
-.badge {
-  font-size: 11px; padding: 2px 7px; border-radius: 999px;
-  border: 1px solid var(--border); color: var(--muted);
-}
-.badge.ok { color: #34d399; border-color: rgba(16,185,129,.4); background: rgba(16,185,129,.1); }
-.badge.warn { color: #fbbf24; border-color: rgba(245,158,11,.4); background: rgba(245,158,11,.1); }
+.card-title { font-size: 13.5px; font-weight: 600; margin: 0 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.card-title .hint { font-weight: 400; color: var(--muted); font-size: 12px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+label.field { display: block; color: var(--text-2); font-size: 12px; font-weight: 500; min-width: 0; }
+label.field > input, label.field > select { display: block; margin-top: 5px; }
+label.field .hint { font-weight: 400; color: var(--faint); font-size: 11px; }
+.check { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 12.5px; cursor: pointer; user-select: none; }
+.check input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
 input, select, textarea {
-  background: var(--bg); color: var(--text); border: 1px solid var(--border);
-  border-radius: 7px; padding: 6px 10px; font-size: 12.5px; outline: none; font-family: inherit;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm); padding: 7px 10px; font-size: 13px; outline: none; font-family: inherit;
+  transition: border-color .12s, box-shadow .12s; width: 100%;
 }
-input:focus, select:focus, textarea:focus { border-color: var(--accent); }
-input.mono, textarea.mono { font-family: var(--mono); }
-label.field { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 11.5px; }
+input:hover, select:hover, textarea:hover { border-color: var(--muted); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+input.mono, textarea.mono { font-family: var(--mono); font-size: 12.5px; }
+input[type="checkbox"] { width: auto; padding: 0; }
 button.btn {
-  background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
-  border-radius: 7px; padding: 6px 12px; font-size: 12.5px; cursor: pointer;
-  transition: background .12s, border-color .12s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  background: var(--surface); color: var(--text-2); border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm); padding: 7px 14px; font-size: 13px; font-weight: 500;
+  font-family: inherit; cursor: pointer; white-space: nowrap; text-decoration: none;
+  transition: background .12s, border-color .12s, color .12s, box-shadow .12s;
 }
-button.btn:hover { background: #262c3d; }
-button.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
-button.btn.primary:hover { background: var(--accent-hover); }
-button.btn.danger { background: rgba(239,68,68,.15); border-color: rgba(239,68,68,.45); color: #fca5a5; }
-button.btn.danger:hover { background: rgba(239,68,68,.26); }
-button.btn.sm { padding: 3px 8px; font-size: 11.5px; }
-button.btn:disabled { opacity: .5; cursor: not-allowed; }
-.table-wrap { overflow: auto; max-height: 520px; border: 1px solid var(--border); border-radius: 8px; }
-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
-th { position: sticky; top: 0; background: var(--panel-2); color: var(--muted); font-weight: 500; }
-td.mono { font-family: var(--mono); }
-td.wrap { white-space: normal; word-break: break-all; }
-tr:hover td { background: rgba(255,255,255,.025); }
-.empty { padding: 24px; text-align: center; color: var(--muted); }
+button.btn:hover, a.btn:hover { background: var(--surface-3); color: var(--text); }
+button.btn.primary, a.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 1px 2px rgba(79, 70, 229, .3); }
+button.btn.primary:hover, a.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
+button.btn.danger { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
+button.btn.danger:hover { background: var(--danger); color: #fff; }
+button.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+button.btn.ghost:hover { background: var(--surface-3); color: var(--text); }
+button.btn.sm, a.btn.sm { padding: 4px 10px; font-size: 12px; border-radius: 7px; }
+button.btn:disabled { opacity: .55; cursor: not-allowed; }
+button.btn.busy { position: relative; color: transparent !important; pointer-events: none; }
+button.btn.busy::after {
+  content: ""; position: absolute; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid currentColor; border-color: rgba(255, 255, 255, .45) rgba(255, 255, 255, .45) #fff #fff;
+  animation: spin .7s linear infinite;
+}
+button.btn:not(.primary).busy::after { border-color: var(--border-strong) var(--border-strong) var(--accent) var(--accent); }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Devices ---------- */
+.grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.device-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px;
+  box-shadow: var(--shadow-sm); transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+.device-card:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
+.device-card.selected { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+.device-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.device-head .name { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.device-head .avatar {
+  width: 32px; height: 32px; border-radius: 9px; flex: none; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent-text);
+}
+.device-head .avatar svg { width: 16px; height: 16px; }
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px;
+  background: var(--surface-3); color: var(--muted); border: 1px solid transparent; white-space: nowrap;
+}
+.badge.ok { color: var(--ok); background: var(--ok-soft); }
+.badge.warn { color: var(--warn); background: var(--warn-soft); }
+.badge.accent { color: var(--accent-text); background: var(--accent-soft); }
+.kv { display: grid; grid-template-columns: 78px 1fr; gap: 5px 10px; font-size: 12.5px; color: var(--muted); }
+.kv .v { color: var(--text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty-card {
+  grid-column: 1 / -1; padding: 40px 24px; text-align: center; color: var(--muted);
+  background: var(--surface); border: 1px dashed var(--border-strong); border-radius: var(--radius);
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.empty-card svg { width: 28px; height: 28px; color: var(--faint); }
+.empty-card .t { color: var(--text-2); font-weight: 600; }
+.empty-card .s { font-size: 12.5px; max-width: 420px; }
+
+/* ---------- Tables ---------- */
+.table-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.table-card .card-title { padding: 16px 20px 0; margin-bottom: 12px; }
+.table-wrap { overflow: auto; max-height: 560px; }
+.table-card .table-wrap { border-top: 1px solid var(--border); }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { padding: 9px 14px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th {
+  position: sticky; top: 0; z-index: 1; background: var(--surface-2);
+  color: var(--muted); font-weight: 600; font-size: 11.5px; letter-spacing: .03em; text-transform: uppercase;
+}
+td { color: var(--text-2); vertical-align: middle; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover td { background: var(--surface-2); }
+td.mono, .mono { font-family: var(--mono); }
+td.wrap { white-space: normal; word-break: break-all; max-width: 520px; }
+td.muted, .muted { color: var(--muted); }
+td .acts { display: flex; gap: 6px; }
+a.link { color: var(--accent-text); text-decoration: none; font-family: var(--mono); font-weight: 500; }
+a.link:hover { text-decoration: underline; }
+.empty { padding: 36px 20px; text-align: center; color: var(--muted); }
+.empty svg { width: 26px; height: 26px; color: var(--faint); display: block; margin: 0 auto 8px; }
+.marker-ok { color: var(--ok); }
+
 pre.hexview {
-  margin: 0; padding: 12px; border-radius: 8px;
-  background: var(--bg); border: 1px solid var(--border);
-  font-family: var(--mono); font-size: 12px; line-height: 1.55;
-  overflow: auto; max-height: 420px; color: #dbeafe;
+  margin: 0; padding: 14px 16px; border-radius: var(--radius-sm);
+  background: #0f1220; border: 1px solid #1e2338;
+  font-family: var(--mono); font-size: 12px; line-height: 1.6;
+  overflow: auto; max-height: 440px; color: #dbeafe;
 }
-.muted { color: var(--muted); }
-.mono { font-family: var(--mono); }
+[data-theme="light"] pre.hexview { background: #0f1220; }
+#val-result { margin-top: 12px; color: var(--ok); font-size: 12.5px; word-break: break-all; }
+#val-result:empty { display: none; }
+#status-box { margin-top: 12px; color: var(--muted); font-size: 12px; }
+.result-strip {
+  display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;
+}
+.stat-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--radius-sm);
+  background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; color: var(--muted);
+}
+.stat-chip b { color: var(--text); font-weight: 600; font-family: var(--mono); }
+
+/* ---------- Toast & modal ---------- */
 .toast {
-  position: fixed; right: 20px; bottom: 20px; z-index: 50;
-  padding: 10px 14px; border-radius: 8px; font-size: 12.5px;
-  background: var(--panel-2); border: 1px solid var(--border);
-  box-shadow: 0 10px 28px rgba(0,0,0,.45); display: none; max-width: 420px;
+  position: fixed; right: 22px; bottom: 22px; z-index: 60;
+  padding: 11px 16px; border-radius: 10px; font-size: 13px; font-weight: 500;
+  background: var(--surface); border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg); display: none; max-width: 420px; color: var(--text);
+  align-items: center; gap: 8px;
 }
-.toast.show { display: block; }
-.toast.ok { border-color: rgba(16,185,129,.5); color: #a7f3d0; }
-.toast.err { border-color: rgba(239,68,68,.55); color: #fecaca; }
+.toast.show { display: flex; animation: toastin .2s ease; }
+.toast.ok { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.toast.err { border-color: color-mix(in srgb, var(--danger) 55%, transparent); color: var(--danger); }
+@keyframes toastin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .modal-bg {
-  position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none;
-  align-items: center; justify-content: center; z-index: 40;
+  position: fixed; inset: 0; background: rgba(15, 18, 32, .55); backdrop-filter: blur(3px);
+  display: none; align-items: center; justify-content: center; z-index: 50; padding: 20px;
 }
 .modal-bg.show { display: flex; }
 .modal {
-  width: min(640px, 92vw); background: var(--panel); border: 1px solid var(--border);
-  border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px;
+  width: min(680px, 94vw); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px;
+  box-shadow: var(--shadow-lg);
 }
-.kv { display: grid; grid-template-columns: 110px 1fr; gap: 4px 10px; font-size: 12px; }
+.modal textarea { min-height: 260px; resize: vertical; background: var(--surface-2); }
+
+@media (max-width: 760px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .sidebar { border-right: 0; border-bottom: 1px solid var(--border); }
+  .sidebar-brand { padding: 12px 16px; }
+  .sidebar-section, .sidebar-foot { display: none; }
+  nav { flex-direction: row; overflow-x: auto; padding: 8px 10px; border-bottom: 0; }
+  nav button { width: auto; white-space: nowrap; }
+  .topbar { padding: 0 14px; }
+  main { padding: 16px 14px 32px; }
+}
 </style>
 </head>
 <body>
 <div class="app">
-  <header>
-    <div class="brand">
-      <span class="brand-dot"></span>
-      <span>Ai-MCP-Dump</span>
-      <span class="muted" style="font-weight:400;font-size:12px;">局域网内存工具台</span>
-    </div>
-    <div class="top-pills">
-      <div class="pill" id="pill-device" onclick="switchTab('devices')">
-        <span class="dot"></span><span id="pill-device-text">未选择设备</span>
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
       </div>
-      <div class="pill" id="pill-proc" onclick="switchTab('procs')">
-        <span class="dot"></span><span id="pill-proc-text">未附加进程</span>
+      <div>
+        <div class="brand-name">Ai-MCP-Dump</div>
+        <div class="brand-sub">局域网内存工作台</div>
       </div>
-      <button class="btn sm" onclick="openMcpConfig()">复制 MCP 配置</button>
     </div>
-  </header>
-
-  <div class="shell">
+    <div class="sidebar-section">工作区</div>
     <nav id="nav">
-      <button data-tab="devices" class="active">设备发现</button>
-      <button data-tab="procs">进程列表</button>
-      <button data-tab="maps">模块与 Maps</button>
-      <button data-tab="mem">内存读写</button>
-      <button data-tab="aob">AOB 扫描</button>
-      <button data-tab="dumps">Dump 与产物</button>
+      <button data-tab="devices" class="active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>
+        设备发现
+      </button>
+      <button data-tab="procs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg>
+        进程列表
+      </button>
+      <button data-tab="maps">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+        模块与 Maps
+      </button>
+      <button data-tab="mem">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg>
+        内存读写
+      </button>
+      <button data-tab="aob">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        AOB 扫描
+      </button>
+      <button data-tab="dumps">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+        Dump 与产物
+      </button>
     </nav>
+    <div class="sidebar-foot">
+      <div class="side-foot-row"><span>传输模式</span><span class="mono" id="side-mode">lan</span></div>
+      <div class="side-foot-row"><span>版本</span><span class="mono">v0.1.0</span></div>
+    </div>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <div class="crumb">
+        <span>工作区</span><span class="sep">/</span><b id="crumb-title">设备发现</b>
+      </div>
+      <div class="top-pills">
+        <div class="pill" id="pill-device" onclick="switchTab('devices')" title="当前设备">
+          <span class="dot"></span><span id="pill-device-text">未连接设备</span>
+        </div>
+        <div class="pill" id="pill-proc" onclick="switchTab('procs')" title="当前进程">
+          <span class="dot"></span><span id="pill-proc-text">未附加进程</span>
+        </div>
+        <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="切换主题">
+          <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn primary sm" onclick="openMcpConfig()">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          复制 MCP 配置
+        </button>
+      </div>
+    </header>
 
     <main>
-      <section id="tab-devices" class="tab active">
-        <div class="card">
-          <div class="card-title">
-            <span>局域网 / PC 热点设备发现</span>
-            <span class="muted" id="dev-count"></span>
+      <!-- 设备发现 -->
+      <section id="tab-devices" class="page active">
+        <div class="page-head">
+          <div>
+            <h1>设备发现</h1>
+            <p>发现连接到 PC 移动热点的 Android 设备，选择后所有内存工具都会作用于该设备。</p>
           </div>
-          <div class="row">
+          <button class="btn" onclick="refreshStatus()">刷新状态</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>局域网 / PC 热点发现</span><span class="hint" id="dev-count"></span></div>
+          <div class="form-grid">
             <label class="field">UDP 发现端口
-              <input id="disc-port" type="number" min="1" max="65535" placeholder="默认" style="width:96px" />
+              <input id="disc-port" type="number" min="1" max="65535" placeholder="默认" />
             </label>
             <label class="field">超时 (ms)
-              <input id="disc-timeout" type="number" value="800" style="width:90px" />
+              <input id="disc-timeout" type="number" value="800" />
             </label>
-            <label class="field">指定扫描网段 (可选)
-              <input id="disc-subnet" class="mono" placeholder="192.168.137.0/24" style="width:170px" />
+            <label class="field">指定扫描网段 <span class="hint">可选</span>
+              <input id="disc-subnet" class="mono" placeholder="192.168.137.0/24" />
             </label>
-            <label class="field">共享口令 (可选)
-              <input id="disc-token" type="password" placeholder="无口令留空" style="width:140px" />
+            <label class="field">共享口令 <span class="hint">可选</span>
+              <input id="disc-token" type="password" placeholder="无口令留空" />
             </label>
-            <label class="row" style="margin-top:16px;gap:4px;color:var(--muted);font-size:12px;">
-              <input id="disc-scan" type="checkbox" /> 主动扫私网 /24
-            </label>
-            <button class="btn primary" style="margin-top:16px" onclick="discoverDevices()">扫描设备</button>
+            <div class="row" style="gap:12px">
+              <label class="check"><input id="disc-scan" type="checkbox" /> 主动扫私网 /24</label>
+              <button class="btn primary" onclick="discoverDevices(this)">扫描设备</button>
+            </div>
           </div>
         </div>
 
+        <div class="card-title" style="margin:2px 2px 0"><span>在线设备</span><span class="hint" id="dev-count-hint"></span></div>
         <div id="device-grid" class="grid-cards">
-          <div class="card empty">点击“扫描设备”发现连接到 PC 热点的 Android 设备</div>
+          <div class="empty-card">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>
+            <div class="t">还没有设备</div>
+            <div class="s">点击“扫描设备”发现连接到 PC 热点的 Android 设备；必要时勾选“主动扫私网 /24”。</div>
+          </div>
         </div>
 
         <div class="card">
-          <div class="card-title"><span>手动连接 / 直连 IP:PORT</span></div>
-          <div class="row">
-            <input id="manual-endpoint" class="mono" placeholder="192.168.137.50:18790" style="width:240px" />
-            <input id="manual-token" type="password" placeholder="口令 (可选)" style="width:160px" />
-            <button class="btn" onclick="connectManual()">连接</button>
+          <div class="card-title"><span>手动直连</span><span class="hint">IP:PORT</span></div>
+          <div class="form-grid" style="grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto auto">
+            <label class="field">目标端点
+              <input id="manual-endpoint" class="mono" placeholder="192.168.137.50:18790" />
+            </label>
+            <label class="field">口令 <span class="hint">可选</span>
+              <input id="manual-token" type="password" placeholder="无口令留空" />
+            </label>
+            <button class="btn primary" onclick="connectManual(this)">连接</button>
             <button class="btn" onclick="refreshStatus()">刷新状态</button>
           </div>
-          <div id="status-box" class="muted" style="margin-top:10px;font-size:12px;"></div>
+          <div id="status-box"></div>
         </div>
       </section>
 
-      <section id="tab-procs" class="tab">
-        <div class="card">
-          <div class="row">
-            <input id="proc-filter" placeholder="过滤包名或进程名 (例如 ue4 / game / chrome)" style="width:320px" onkeydown="if(event.key==='Enter')loadProcesses()" />
-            <input id="proc-limit" type="number" value="200" style="width:90px" />
-            <button class="btn primary" onclick="loadProcesses()">刷新进程</button>
-            <span class="muted" id="proc-total"></span>
+      <!-- 进程 -->
+      <section id="tab-procs" class="page">
+        <div class="page-head">
+          <div>
+            <h1>进程列表</h1>
+            <p>枚举设备上的运行进程，附加后即可查看 Maps、读写内存与扫描特征码。</p>
           </div>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th style="width:80px">PID</th><th style="width:190px">进程名</th><th>Cmdline</th><th style="width:70px">UID</th><th style="width:80px">操作</th></tr></thead>
-            <tbody id="proc-tbody"><tr><td colspan="5" class="empty">连接设备后点击“刷新进程”</td></tr></tbody>
-          </table>
+        <div class="card">
+          <div class="row">
+            <div style="flex:1;min-width:260px">
+              <input id="proc-filter" placeholder="过滤包名或进程名（例如 ue4 / game / chrome）" onkeydown="if(event.key==='Enter')loadProcesses(this)" />
+            </div>
+            <label class="field" style="width:110px">返回数量
+              <input id="proc-limit" type="number" value="200" />
+            </label>
+            <button class="btn primary" style="margin-top:21px" onclick="loadProcesses(this)">刷新进程</button>
+            <span class="hint muted" id="proc-total" style="margin-top:21px"></span>
+          </div>
+        </div>
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th style="width:90px">PID</th><th style="width:200px">进程名</th><th>Cmdline</th><th style="width:80px">UID</th><th style="width:90px">操作</th></tr></thead>
+              <tbody id="proc-tbody"><tr><td colspan="5" class="empty">连接设备后点击“刷新进程”</td></tr></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
-      <section id="tab-maps" class="tab">
+      <!-- Maps -->
+      <section id="tab-maps" class="page">
+        <div class="page-head">
+          <div>
+            <h1>模块与 Maps</h1>
+            <p>查看目标进程的虚拟内存映射，按模块汇总后可直接跳转到内存读取、AOB 扫描或 Dump。</p>
+          </div>
+        </div>
         <div class="card">
           <div class="row">
-            <input id="map-filter" placeholder="路径过滤 (如 libUE4.so / libil2cpp.so)" style="width:260px" onkeydown="if(event.key==='Enter')loadMaps()" />
-            <select id="map-perms">
+            <div style="flex:1;min-width:240px">
+              <input id="map-filter" placeholder="路径过滤（如 libUE4.so / libil2cpp.so）" onkeydown="if(event.key==='Enter')loadMaps(this)" />
+            </div>
+            <select id="map-perms" style="width:140px">
               <option value="">全部权限</option>
               <option value="r">可读 (r)</option>
               <option value="rx">可执行 (rx)</option>
               <option value="rw">可写 (rw)</option>
             </select>
-            <label class="row" style="gap:4px;color:var(--muted);font-size:12px;">
-              <input id="map-summarize" type="checkbox" checked /> 汇总模块
-            </label>
-            <button class="btn primary" onclick="loadMaps()">加载 Maps</button>
-            <span class="muted" id="map-total"></span>
+            <label class="check"><input id="map-summarize" type="checkbox" checked /> 汇总模块</label>
+            <button class="btn primary" onclick="loadMaps(this)">加载 Maps</button>
+            <span class="hint muted" id="map-total"></span>
           </div>
         </div>
 
-        <div class="card" id="mod-card" style="display:none">
+        <div class="card table-card" id="mod-card" style="display:none">
           <div class="card-title"><span>模块汇总</span></div>
-          <div class="table-wrap" style="max-height:260px">
+          <div class="table-wrap" style="max-height:300px">
             <table>
               <thead><tr><th>模块</th><th>基址</th><th>结束</th><th>大小</th><th>段数</th><th>操作</th></tr></thead>
               <tbody id="mod-tbody"></tbody>
@@ -251,26 +508,35 @@ pre.hexview {
           </div>
         </div>
 
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>起始</th><th>结束</th><th>大小</th><th>权限</th><th>偏移</th><th>路径</th></tr></thead>
-            <tbody id="map-tbody"><tr><td colspan="6" class="empty">附加进程后点击“加载 Maps”</td></tr></tbody>
-          </table>
+        <div class="card table-card">
+          <div class="card-title"><span>内存映射</span><span class="hint">点击起始地址读取内存</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>起始</th><th>结束</th><th>大小</th><th>权限</th><th>偏移</th><th>路径</th></tr></thead>
+              <tbody id="map-tbody"><tr><td colspan="6" class="empty">附加进程后点击“加载 Maps”</td></tr></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
-      <section id="tab-mem" class="tab">
+      <!-- 内存 -->
+      <section id="tab-mem" class="page">
+        <div class="page-head">
+          <div>
+            <h1>内存读写</h1>
+            <p>读取进程虚拟内存的 Hex / ASCII 视图，按类型解码数值，或向指定地址写入字节。</p>
+          </div>
+        </div>
         <div class="card">
-          <div class="card-title"><span>读取内存与类型解码</span></div>
-          <div class="row">
+          <div class="card-title"><span>读取与解码</span></div>
+          <div class="form-grid" style="grid-template-columns: minmax(0, 1.4fr) minmax(0, .8fr) minmax(0, .8fr) auto">
             <label class="field">地址 (hex)
-              <input id="mem-addr" class="mono" placeholder="0x70a0000000" style="width:190px" />
+              <input id="mem-addr" class="mono" placeholder="0x70a0000000" />
             </label>
-            <label class="field">字节数 (1–65536)
-              <input id="mem-size" type="number" value="256" style="width:110px" />
+            <label class="field">字节数 <span class="hint">1 – 65536</span>
+              <input id="mem-size" type="number" value="256" />
             </label>
-            <button class="btn primary" style="margin-top:16px" onclick="readMemory()">读取 Hex</button>
-            <label class="field" style="margin-left:12px">类型解码
+            <label class="field">类型解码
               <select id="val-kind">
                 <option value="ptr">ptr</option>
                 <option value="u32">u32</option>
@@ -289,35 +555,48 @@ pre.hexview {
                 <option value="i16">i16</option>
               </select>
             </label>
-            <button class="btn" style="margin-top:16px" onclick="readValue()">解码值</button>
+            <div class="row" style="gap:8px">
+              <button class="btn primary" onclick="readMemory(this)">读取 Hex</button>
+              <button class="btn" onclick="readValue(this)">解码值</button>
+            </div>
           </div>
-          <div id="val-result" class="mono" style="margin-top:10px;color:#a7f3d0;font-size:12.5px;"></div>
+          <div id="val-result"></div>
         </div>
 
         <div class="card">
-          <div class="card-title"><span id="hex-meta">Hex 视图</span></div>
+          <div class="card-title"><span>Hex 视图</span><span class="hint" id="hex-meta"></span></div>
           <pre id="hex-out" class="hexview">尚未读取内存</pre>
         </div>
 
         <div class="card">
-          <div class="card-title"><span>写入内存</span></div>
-          <div class="row">
-            <input id="write-addr" class="mono" placeholder="0x70a0000000" style="width:190px" />
-            <input id="write-hex" class="mono" placeholder="C0 03 5F D6" style="width:280px" />
-            <button class="btn danger" onclick="writeMemory()">确认写入</button>
+          <div class="card-title"><span>写入内存</span><span class="hint">最多 16384 字节</span></div>
+          <div class="form-grid" style="grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto">
+            <label class="field">地址 (hex)
+              <input id="write-addr" class="mono" placeholder="0x70a0000000" />
+            </label>
+            <label class="field">十六进制字节
+              <input id="write-hex" class="mono" placeholder="C0 03 5F D6" />
+            </label>
+            <button class="btn danger" onclick="writeMemory(this)">确认写入</button>
           </div>
         </div>
       </section>
 
-      <section id="tab-aob" class="tab">
+      <!-- AOB -->
+      <section id="tab-aob" class="page">
+        <div class="page-head">
+          <div>
+            <h1>AOB 扫描</h1>
+            <p>在进程可读内存中扫描特征码，支持 ?? 通配符与模块 / 权限 / 地址区间过滤。</p>
+          </div>
+        </div>
         <div class="card">
-          <div class="card-title"><span>AOB 特征码扫描</span></div>
-          <div class="row">
-            <label class="field" style="flex:1;min-width:260px">特征码 (支持 ?? 通配)
+          <div class="form-grid" style="grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 84px 104px auto">
+            <label class="field">特征码 <span class="hint">支持 ?? 通配</span>
               <input id="aob-pattern" class="mono" placeholder="7F 45 4C 46 ?? ?? 01" />
             </label>
-            <label class="field">限定模块 (可选)
-              <input id="aob-module" class="mono" placeholder="libUE4.so" style="width:170px" />
+            <label class="field">限定模块 <span class="hint">可选</span>
+              <input id="aob-module" class="mono" placeholder="libUE4.so" />
             </label>
             <label class="field">权限
               <select id="aob-perms">
@@ -327,46 +606,55 @@ pre.hexview {
               </select>
             </label>
             <label class="field">最多命中
-              <input id="aob-limit" type="number" value="64" style="width:82px" />
+              <input id="aob-limit" type="number" value="64" />
             </label>
-            <button class="btn primary" style="margin-top:16px" onclick="scanAob()">开始扫描</button>
+            <button class="btn primary" onclick="scanAob(this)">开始扫描</button>
           </div>
-          <div id="aob-meta" class="muted" style="margin-top:8px;font-size:12px;"></div>
+          <div id="aob-meta" class="muted" style="margin-top:12px;font-size:12px;"></div>
         </div>
 
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>命中地址</th><th>模块</th><th>偏移</th><th>权限</th><th>预览</th><th>操作</th></tr></thead>
-            <tbody id="aob-tbody"><tr><td colspan="6" class="empty">输入特征码并开始扫描</td></tr></tbody>
-          </table>
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>命中地址</th><th>模块</th><th>偏移</th><th>权限</th><th>预览</th><th>操作</th></tr></thead>
+              <tbody id="aob-tbody"><tr><td colspan="6" class="empty">输入特征码并开始扫描</td></tr></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
-      <section id="tab-dumps" class="tab">
+      <!-- Dump -->
+      <section id="tab-dumps" class="page">
+        <div class="page-head">
+          <div>
+            <h1>Dump 与产物</h1>
+            <p>将模块或内存区间导出到设备磁盘，并可选地拉回本地生成 mapping.json。</p>
+          </div>
+        </div>
         <div class="card">
-          <div class="card-title"><span>导出模块 / 内存区间</span></div>
-          <div class="row">
-            <label class="field">模块名 (二选一)
-              <input id="dump-module" class="mono" placeholder="libUE4.so" style="width:190px" />
+          <div class="card-title"><span>导出模块 / 内存区间</span><span class="hint">模块名与起止地址二选一</span></div>
+          <div class="form-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr)) auto">
+            <label class="field">模块名
+              <input id="dump-module" class="mono" placeholder="libUE4.so" />
             </label>
             <label class="field">起始地址 (hex)
-              <input id="dump-start" class="mono" placeholder="0x..." style="width:160px" />
+              <input id="dump-start" class="mono" placeholder="0x..." />
             </label>
             <label class="field">结束地址 (hex)
-              <input id="dump-end" class="mono" placeholder="0x..." style="width:160px" />
+              <input id="dump-end" class="mono" placeholder="0x..." />
             </label>
-            <label class="field">输出文件名 (可选)
-              <input id="dump-out" class="mono" placeholder="libUE4_dump.so" style="width:160px" />
+            <label class="field">输出文件名 <span class="hint">可选</span>
+              <input id="dump-out" class="mono" placeholder="libUE4_dump.so" />
             </label>
-            <label class="row" style="margin-top:16px;gap:4px;color:var(--muted);font-size:12px;">
-              <input id="dump-pull" type="checkbox" checked /> 拉回本地 artifacts
-            </label>
-            <button class="btn primary" style="margin-top:16px" onclick="runDump()">执行 Dump</button>
           </div>
-          <pre id="dump-result" class="hexview" style="display:none;margin-top:10px;max-height:200px;"></pre>
+          <div class="row" style="margin-top:14px;justify-content:space-between">
+            <label class="check"><input id="dump-pull" type="checkbox" checked /> 拉回本地 artifacts 并生成 mapping.json</label>
+            <button class="btn primary" onclick="runDump(this)">执行 Dump</button>
+          </div>
+          <pre id="dump-result" class="hexview" style="display:none;margin-top:14px;max-height:220px;"></pre>
         </div>
 
-        <div class="card">
+        <div class="card table-card">
           <div class="card-title">
             <span>本地 Artifacts</span>
             <button class="btn sm" onclick="loadArtifacts()">刷新</button>
@@ -400,6 +688,28 @@ pre.hexview {
 
 <script>
 const $ = (id) => document.getElementById(id);
+const TAB_TITLES = {
+  devices: "设备发现",
+  procs: "进程列表",
+  maps: "模块与 Maps",
+  mem: "内存读写",
+  aob: "AOB 扫描",
+  dumps: "Dump 与产物",
+};
+
+// Theme: default follows the system preference, then persists the toggle.
+(function initTheme() {
+  let saved = null;
+  try { saved = localStorage.getItem("aimcpdump-theme"); } catch {}
+  const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.dataset.theme = saved || (prefersDark ? "dark" : "light");
+})();
+
+function toggleTheme() {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("aimcpdump-theme", next); } catch {}
+}
 
 function toast(msg, isErr = false) {
   const el = $("toast");
@@ -431,9 +741,21 @@ async function callTool(name, args = {}) {
   return json.data;
 }
 
+// Runs an async action while showing a spinner on the triggering button.
+async function withBusy(btn, fn) {
+  const target = btn && btn.classList ? btn : null;
+  if (target) target.classList.add("busy");
+  try {
+    return await fn();
+  } finally {
+    if (target) target.classList.remove("busy");
+  }
+}
+
 function switchTab(name) {
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.id === "tab-" + name));
+  document.querySelectorAll(".page").forEach((t) => t.classList.toggle("active", t.id === "tab-" + name));
+  $("crumb-title").textContent = TAB_TITLES[name] || name;
   if (name === "dumps") loadArtifacts();
 }
 
@@ -463,6 +785,7 @@ function updatePills(status) {
     procPill.classList.remove("online");
     procText.textContent = "未附加进程";
   }
+  if (status?.transport?.mode) $("side-mode").textContent = status.transport.mode;
 }
 
 async function refreshStatus() {
@@ -485,48 +808,60 @@ async function refreshStatus() {
 function renderDevices(devices, activeEndpoint) {
   const grid = $("device-grid");
   $("dev-count").textContent = devices.length ? `发现 ${devices.length} 台设备` : "";
+  $("dev-count-hint").textContent = devices.length ? `${devices.length} 台` : "";
   if (!devices.length) {
-    grid.innerHTML = `<div class="card empty">未发现设备。请确认手机已连接 PC 热点并刷入模块（必要时勾选“主动扫私网 /24”）。</div>`;
+    grid.innerHTML = `<div class="empty-card">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>
+      <div class="t">未发现设备</div>
+      <div class="s">请确认手机已连接 PC 热点并刷入模块，必要时勾选“主动扫私网 /24”。</div>
+    </div>`;
     return;
   }
   grid.innerHTML = devices.map((d) => {
     const isSel = activeEndpoint && d.endpoint === activeEndpoint;
     return `<div class="device-card ${isSel ? "selected" : ""}">
       <div class="device-head">
-        <span>${esc(d.device_model)}</span>
+        <span class="name">
+          <span class="avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg></span>
+          ${esc(d.device_model)}
+        </span>
         <span class="badge ${d.ksu_available ? "ok" : ""}">${d.ksu_available ? "KSU" : esc(d.arch)}</span>
       </div>
-      <div class="kv muted">
-        <span>地址</span><span class="mono" style="color:var(--text)">${esc(d.endpoint)}</span>
-        <span>设备 ID</span><span class="mono">${esc(d.device_id)}</span>
-        <span>系统</span><span>Android ${esc(d.android_release)} · ${esc(d.arch)}</span>
-        <span>认证</span><span>${d.auth_required ? '<span class="badge warn">需要口令</span>' : '免密直连'}</span>
+      <div class="kv">
+        <span>地址</span><span class="v mono">${esc(d.endpoint)}</span>
+        <span>设备 ID</span><span class="v mono">${esc(d.device_id)}</span>
+        <span>系统</span><span class="v">Android ${esc(d.android_release)} · ${esc(d.arch)}</span>
+        <span>认证</span><span class="v">${d.auth_required ? '<span class="badge warn">需要口令</span>' : "免密直连"}</span>
       </div>
-      <div class="row" style="margin-top:6px;justify-content:flex-end">
-        <button class="btn ${isSel ? "" : "primary"} sm" data-endpoint="${esc(d.endpoint)}" onclick="selectDevice(this.dataset.endpoint)">${isSel ? "已选中 / 重连" : "选择此设备"}</button>
+      <div class="row" style="margin-top:2px;justify-content:flex-end">
+        ${isSel ? '<span class="badge ok">已选中</span>' : ""}
+        <button class="btn ${isSel ? "" : "primary"} sm" data-endpoint="${esc(d.endpoint)}" onclick="selectDevice(this)">${isSel ? "重连" : "选择此设备"}</button>
       </div>
     </div>`;
   }).join("");
 }
 
-async function discoverDevices() {
-  try {
-    const args = {
-      discovery_port: Number($("disc-port").value) || undefined,
-      timeout_ms: Number($("disc-timeout").value) || 800,
-      scan_subnet: $("disc-scan").checked
-    };
-    const subnet = $("disc-subnet").value.trim();
-    if (subnet) args.subnet = subnet;
-    const data = await callTool("discover_devices", args);
-    renderDevices(data.devices || [], data.active_endpoint);
-    toast(`扫描完成：发现 ${data.count} 台设备`);
-  } catch (e) {
-    toast(e.message, true);
-  }
+function discoverDevices(btn) {
+  return withBusy(btn, async () => {
+    try {
+      const args = {
+        discovery_port: Number($("disc-port").value) || undefined,
+        timeout_ms: Number($("disc-timeout").value) || 800,
+        scan_subnet: $("disc-scan").checked
+      };
+      const subnet = $("disc-subnet").value.trim();
+      if (subnet) args.subnet = subnet;
+      const data = await callTool("discover_devices", args);
+      renderDevices(data.devices || [], data.active_endpoint);
+      toast(`扫描完成：发现 ${data.count} 台设备`);
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
 }
 
-async function selectDevice(device) {
+async function selectDevice(btn) {
+  const device = btn.dataset.endpoint;
   try {
     const token = $("disc-token").value || undefined;
     const args = { device };
@@ -539,92 +874,100 @@ async function selectDevice(device) {
   }
 }
 
-async function connectManual() {
-  const endpoint = $("manual-endpoint").value.trim();
-  if (!endpoint) return toast("请输入 IP:PORT", true);
-  try {
-    const args = { device: endpoint };
-    const token = $("manual-token").value;
-    if (token) args.token = token;
-    const res = await callTool("select_device", args);
-    toast(`已连接到 ${res.selected_endpoint}`);
-    await refreshStatus();
-  } catch (e) {
-    toast(e.message, true);
-  }
-}
-
-async function loadProcesses() {
-  try {
-    const args = { limit: Number($("proc-limit").value) || 200 };
-    const filter = $("proc-filter").value.trim();
-    if (filter) args.filter = filter;
-    const data = await callTool("list_processes", args);
-    $("proc-total").textContent = `共 ${data.total} 个，显示 ${(data.processes || []).length} 个`;
-    const rows = data.processes || [];
-    $("proc-tbody").innerHTML = rows.length ? rows.map((p) => `<tr>
-      <td class="mono">${p.pid}</td>
-      <td>${esc(p.name)}</td>
-      <td class="wrap muted">${esc(p.cmdline)}</td>
-      <td class="mono">${p.uid ?? "-"}</td>
-      <td><button class="btn primary sm" onclick="attachPid(${p.pid})">附加</button></td>
-    </tr>`).join("") : `<tr><td colspan="5" class="empty">无匹配进程</td></tr>`;
-  } catch (e) {
-    toast(e.message, true);
-  }
-}
-
-async function attachPid(pid) {
-  try {
-    const res = await callTool("select_process", { pid });
-    toast(`已附加 PID ${res.process.pid} (${res.module_count} 个模块)`);
-    await refreshStatus();
-    switchTab("maps");
-    await loadMaps();
-  } catch (e) {
-    toast(e.message, true);
-  }
-}
-
-async function loadMaps() {
-  try {
-    const args = { summarize: $("map-summarize").checked, limit: 300 };
-    const filter = $("map-filter").value.trim();
-    const perms = $("map-perms").value;
-    if (filter) args.filter = filter;
-    if (perms) args.perms = perms;
-    const data = await callTool("list_maps", args);
-    $("map-total").textContent = `PID ${data.pid} · 共 ${data.total} 条映射`;
-    const mods = data.modules || [];
-    if (mods.length) {
-      $("mod-card").style.display = "";
-      $("mod-tbody").innerHTML = mods.map((m) => `<tr>
-        <td class="mono">${esc(m.name)}</td>
-        <td class="mono">0x${m.start.toString(16)}</td>
-        <td class="mono">0x${m.end.toString(16)}</td>
-        <td class="mono">${fmtSize(m.total_size)}</td>
-        <td class="mono">${m.segments}</td>
-        <td class="row" style="gap:4px">
-          <button class="btn sm" onclick="jumpMem('0x${m.start.toString(16)}')">读内存</button>
-          <button class="btn sm" data-module="${esc(m.name)}" onclick="jumpAob(this.dataset.module)">扫特征</button>
-          <button class="btn primary sm" data-module="${esc(m.name)}" onclick="jumpDump(this.dataset.module)">Dump</button>
-        </td>
-      </tr>`).join("");
-    } else {
-      $("mod-card").style.display = "none";
+function connectManual(btn) {
+  return withBusy(btn, async () => {
+    const endpoint = $("manual-endpoint").value.trim();
+    if (!endpoint) return toast("请输入 IP:PORT", true);
+    try {
+      const args = { device: endpoint };
+      const token = $("manual-token").value;
+      if (token) args.token = token;
+      const res = await callTool("select_device", args);
+      toast(`已连接到 ${res.selected_endpoint}`);
+      await refreshStatus();
+    } catch (e) {
+      toast(e.message, true);
     }
-    const entries = data.entries || [];
-    $("map-tbody").innerHTML = entries.length ? entries.map((e) => `<tr>
-      <td class="mono"><a href="#" style="color:#93c5fd;text-decoration:none" onclick="jumpMem('0x${e.start.toString(16)}');return false">0x${e.start.toString(16)}</a></td>
-      <td class="mono">0x${e.end.toString(16)}</td>
-      <td class="mono">${fmtSize(e.size)}</td>
-      <td class="mono">${esc(e.perms)}</td>
-      <td class="mono">0x${e.offset.toString(16)}</td>
-      <td class="wrap muted">${esc(e.path)}</td>
-    </tr>`).join("") : `<tr><td colspan="6" class="empty">无匹配映射</td></tr>`;
-  } catch (e) {
-    toast(e.message, true);
-  }
+  });
+}
+
+function loadProcesses(btn) {
+  return withBusy(btn, async () => {
+    try {
+      const args = { limit: Number($("proc-limit").value) || 200 };
+      const filter = $("proc-filter").value.trim();
+      if (filter) args.filter = filter;
+      const data = await callTool("list_processes", args);
+      $("proc-total").textContent = `共 ${data.total} 个，显示 ${(data.processes || []).length} 个`;
+      const rows = data.processes || [];
+      $("proc-tbody").innerHTML = rows.length ? rows.map((p) => `<tr>
+        <td class="mono">${p.pid}</td>
+        <td>${esc(p.name)}</td>
+        <td class="wrap muted">${esc(p.cmdline)}</td>
+        <td class="mono">${p.uid ?? "-"}</td>
+        <td><button class="btn primary sm" onclick="attachPid(${p.pid}, this)">附加</button></td>
+      </tr>`).join("") : `<tr><td colspan="5" class="empty">无匹配进程</td></tr>`;
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
+}
+
+async function attachPid(pid, btn) {
+  return withBusy(btn, async () => {
+    try {
+      const res = await callTool("select_process", { pid });
+      toast(`已附加 PID ${res.process.pid} (${res.module_count} 个模块)`);
+      await refreshStatus();
+      switchTab("maps");
+      await loadMaps();
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
+}
+
+function loadMaps(btn) {
+  return withBusy(btn, async () => {
+    try {
+      const args = { summarize: $("map-summarize").checked, limit: 300 };
+      const filter = $("map-filter").value.trim();
+      const perms = $("map-perms").value;
+      if (filter) args.filter = filter;
+      if (perms) args.perms = perms;
+      const data = await callTool("list_maps", args);
+      $("map-total").textContent = `PID ${data.pid} · 共 ${data.total} 条映射`;
+      const mods = data.modules || [];
+      if (mods.length) {
+        $("mod-card").style.display = "";
+        $("mod-tbody").innerHTML = mods.map((m) => `<tr>
+          <td class="mono">${esc(m.name)}</td>
+          <td class="mono">0x${m.start.toString(16)}</td>
+          <td class="mono">0x${m.end.toString(16)}</td>
+          <td class="mono">${fmtSize(m.total_size)}</td>
+          <td class="mono">${m.segments}</td>
+          <td><div class="acts">
+            <button class="btn sm" onclick="jumpMem('0x${m.start.toString(16)}')">读内存</button>
+            <button class="btn sm" data-module="${esc(m.name)}" onclick="jumpAob(this.dataset.module)">扫特征</button>
+            <button class="btn primary sm" data-module="${esc(m.name)}" onclick="jumpDump(this.dataset.module)">Dump</button>
+          </div></td>
+        </tr>`).join("");
+      } else {
+        $("mod-card").style.display = "none";
+      }
+      const entries = data.entries || [];
+      $("map-tbody").innerHTML = entries.length ? entries.map((e) => `<tr>
+        <td class="mono"><a href="#" class="link" onclick="jumpMem('0x${e.start.toString(16)}');return false">0x${e.start.toString(16)}</a></td>
+        <td class="mono">0x${e.end.toString(16)}</td>
+        <td class="mono">${fmtSize(e.size)}</td>
+        <td class="mono">${esc(e.perms)}</td>
+        <td class="mono">0x${e.offset.toString(16)}</td>
+        <td class="wrap muted">${esc(e.path)}</td>
+      </tr>`).join("") : `<tr><td colspan="6" class="empty">无匹配映射</td></tr>`;
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
 }
 
 function jumpMem(addr) {
@@ -657,88 +1000,103 @@ function formatHexDump(baseHex, spacedHex) {
   return lines.join("\n") || "(空)";
 }
 
-async function readMemory() {
-  try {
-    const address = $("mem-addr").value.trim();
-    const size = Number($("mem-size").value) || 256;
-    const data = await callTool("read_memory", { address, size });
-    $("hex-meta").textContent = `PID ${data.pid} @ ${data.address} (${data.bytes_read} 字节)`;
-    $("hex-out").textContent = formatHexDump(data.address, data.hex);
-  } catch (e) {
-    toast(e.message, true);
-  }
+function readMemory(btn) {
+  return withBusy(btn, async () => {
+    try {
+      const address = $("mem-addr").value.trim();
+      const size = Number($("mem-size").value) || 256;
+      const data = await callTool("read_memory", { address, size });
+      $("hex-meta").textContent = `PID ${data.pid} @ ${data.address} · ${data.bytes_read} 字节`;
+      $("hex-out").textContent = formatHexDump(data.address, data.hex);
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
 }
 
-async function readValue() {
-  try {
-    const address = $("mem-addr").value.trim();
-    const kind = $("val-kind").value;
-    const data = await callTool("read_value", { address, kind });
-    $("val-result").textContent = `${data.address} [${data.value_kind}] = ${JSON.stringify(data.value)}   (raw: ${data.raw_hex})`;
-  } catch (e) {
-    toast(e.message, true);
-  }
+function readValue(btn) {
+  return withBusy(btn, async () => {
+    try {
+      const address = $("mem-addr").value.trim();
+      const kind = $("val-kind").value;
+      const data = await callTool("read_value", { address, kind });
+      $("val-result").textContent = `${data.address} [${data.value_kind}] = ${JSON.stringify(data.value)}   (raw: ${data.raw_hex})`;
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
 }
 
-async function writeMemory() {
+async function writeMemory(btn) {
   const address = $("write-addr").value.trim();
   const data_hex = $("write-hex").value.trim();
   if (!address || !data_hex) return toast("请输入地址与十六进制字节", true);
   if (!confirm(`确认向 ${address} 写入字节:\n${data_hex}`)) return;
-  try {
-    const data = await callTool("write_memory", { address, data_hex });
-    toast(`已写入 ${data.bytes_written} 字节到 ${data.address}`);
-  } catch (e) {
-    toast(e.message, true);
-  }
+  return withBusy(btn, async () => {
+    try {
+      const data = await callTool("write_memory", { address, data_hex });
+      toast(`已写入 ${data.bytes_written} 字节到 ${data.address}`);
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
 }
 
-async function scanAob() {
-  try {
-    const args = {
-      pattern: $("aob-pattern").value.trim(),
-      perms: $("aob-perms").value,
-      limit: Number($("aob-limit").value) || 64
-    };
-    const mod = $("aob-module").value.trim();
-    if (mod) args.module = mod;
-    const data = await callTool("scan_aob", args);
-    const hits = data.hits || [];
-    $("aob-meta").textContent = `PID ${data.pid} · 已扫描 ${fmtSize(data.scanned_bytes)} · 命中 ${hits.length}${data.truncated ? " (已截断)" : ""}`;
-    $("aob-tbody").innerHTML = hits.length ? hits.map((h) => `<tr>
-      <td class="mono">${esc(h.address)}</td>
-      <td class="mono">${esc(h.module)}</td>
-      <td class="mono">${esc(h.offset)}</td>
-      <td class="mono">${esc(h.perms)}</td>
-      <td class="mono muted">${esc(h.preview)}</td>
-      <td><button class="btn sm" data-address="${esc(h.address)}" onclick="jumpMem(this.dataset.address)">查看</button></td>
-    </tr>`).join("") : `<tr><td colspan="6" class="empty">未找到匹配特征码</td></tr>`;
-  } catch (e) {
-    toast(e.message, true);
-  }
+function scanAob(btn) {
+  return withBusy(btn, async () => {
+    try {
+      const args = {
+        pattern: $("aob-pattern").value.trim(),
+        perms: $("aob-perms").value,
+        limit: Number($("aob-limit").value) || 64
+      };
+      const mod = $("aob-module").value.trim();
+      if (mod) args.module = mod;
+      const data = await callTool("scan_aob", args);
+      const hits = data.hits || [];
+      $("aob-meta").innerHTML = `<div class="result-strip">
+        <span class="stat-chip">PID <b>${esc(data.pid)}</b></span>
+        <span class="stat-chip">已扫描 <b>${fmtSize(data.scanned_bytes)}</b></span>
+        <span class="stat-chip">命中 <b>${hits.length}</b></span>
+        ${data.truncated ? '<span class="stat-chip">已截断</span>' : ""}
+      </div>`;
+      $("aob-tbody").innerHTML = hits.length ? hits.map((h) => `<tr>
+        <td class="mono">${esc(h.address)}</td>
+        <td class="mono">${esc(h.module)}</td>
+        <td class="mono">${esc(h.offset)}</td>
+        <td class="mono">${esc(h.perms)}</td>
+        <td class="mono muted">${esc(h.preview)}</td>
+        <td><button class="btn sm" data-address="${esc(h.address)}" onclick="jumpMem(this.dataset.address)">查看</button></td>
+      </tr>`).join("") : `<tr><td colspan="6" class="empty">未找到匹配特征码</td></tr>`;
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
 }
 
-async function runDump() {
-  try {
-    const args = { pull: $("dump-pull").checked };
-    const mod = $("dump-module").value.trim();
-    const start = $("dump-start").value.trim();
-    const end = $("dump-end").value.trim();
-    const out = $("dump-out").value.trim();
-    if (mod) args.module = mod;
-    if (start) args.start = start;
-    if (end) args.end = end;
-    if (out) args.output_name = out;
-    toast("正在执行 Dump…");
-    const data = await callTool("dump_module", args);
-    const box = $("dump-result");
-    box.style.display = "block";
-    box.textContent = JSON.stringify(data, null, 2);
-    toast(`Dump 完成: ${data.label} (${fmtSize(data.total_size)})`);
-    await loadArtifacts();
-  } catch (e) {
-    toast(e.message, true);
-  }
+function runDump(btn) {
+  return withBusy(btn, async () => {
+    try {
+      const args = { pull: $("dump-pull").checked };
+      const mod = $("dump-module").value.trim();
+      const start = $("dump-start").value.trim();
+      const end = $("dump-end").value.trim();
+      const out = $("dump-out").value.trim();
+      if (mod) args.module = mod;
+      if (start) args.start = start;
+      if (end) args.end = end;
+      if (out) args.output_name = out;
+      toast("正在执行 Dump…");
+      const data = await callTool("dump_module", args);
+      const box = $("dump-result");
+      box.style.display = "block";
+      box.textContent = JSON.stringify(data, null, 2);
+      toast(`Dump 完成: ${data.label} (${fmtSize(data.total_size)})`);
+      await loadArtifacts();
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
 }
 
 async function loadArtifacts() {
@@ -748,14 +1106,14 @@ async function loadArtifacts() {
     $("art-tbody").innerHTML = sessions.length ? sessions.map((s) => {
       const m = s.mapping || {};
       const label = m.label || "";
-      const dlBin = label ? `<a class="btn sm" style="text-decoration:none" href="/api/artifacts/file?session=${encodeURIComponent(s.name)}&file=${encodeURIComponent(label)}">下载镜像</a>` : "";
-      const dlMap = `<a class="btn sm" style="text-decoration:none" href="/api/artifacts/file?session=${encodeURIComponent(s.name)}&file=mapping.json">mapping.json</a>`;
+      const dlBin = label ? `<a class="btn sm" href="/api/artifacts/file?session=${encodeURIComponent(s.name)}&file=${encodeURIComponent(label)}">下载镜像</a>` : "";
+      const dlMap = `<a class="btn sm" href="/api/artifacts/file?session=${encodeURIComponent(s.name)}&file=mapping.json">mapping.json</a>`;
       return `<tr>
         <td class="mono">${esc(s.name)}</td>
         <td class="mono">${esc(label || "-")}</td>
         <td class="mono">${esc(m.base_address || "-")}</td>
         <td class="mono">${fmtSize(m.total_size)}</td>
-        <td class="row" style="gap:6px">${dlBin}${dlMap}</td>
+        <td><div class="acts">${dlBin}${dlMap}</div></td>
       </tr>`;
     }).join("") : `<tr><td colspan="5" class="empty">暂无本地产物</td></tr>`;
   } catch (e) {
@@ -784,6 +1142,10 @@ async function copyMcpJson() {
     toast("已复制 MCP 配置");
   }
 }
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") $("mcp-modal").classList.remove("show");
+});
 
 refreshStatus();
 </script>
