@@ -1,5 +1,5 @@
 use ai_dump_protocol::KsuStatus;
-#[cfg(unix)]
+#[cfg(target_os = "android")]
 use anyhow::ensure;
 use anyhow::Result;
 

@@ -351,6 +351,10 @@ pre.hexview {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
         AOB 扫描
       </button>
+      <button data-tab="scan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
+        数值扫描
+      </button>
       <button data-tab="dumps">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
         Dump 与产物
@@ -456,6 +460,12 @@ pre.hexview {
             <div style="flex:1;min-width:260px">
               <input id="proc-filter" placeholder="过滤包名或进程名（例如 ue4 / game / chrome）" onkeydown="if(event.key==='Enter')loadProcesses(this)" />
             </div>
+            <label class="field" style="width:190px">包名（精确）
+              <input id="proc-package" placeholder="com.example.game" onkeydown="if(event.key==='Enter')loadProcesses(this)" />
+            </label>
+            <label class="field" style="width:100px">UID
+              <input id="proc-uid" type="number" min="0" placeholder="任意" onkeydown="if(event.key==='Enter')loadProcesses(this)" />
+            </label>
             <label class="field" style="width:110px">返回数量
               <input id="proc-limit" type="number" value="200" />
             </label>
@@ -569,6 +579,40 @@ pre.hexview {
         </div>
 
         <div class="card">
+          <div class="card-title"><span>指针链</span><span class="hint">从模块基址或绝对地址出发，逐级读取指针并加上偏移</span></div>
+          <div class="form-grid" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, .8fr) auto">
+            <label class="field">起始模块 <span class="hint">与起始地址二选一</span>
+              <input id="chain-module" class="mono" placeholder="libUE4.so" />
+            </label>
+            <label class="field">起始地址
+              <input id="chain-base" class="mono" placeholder="0x70a0000000" />
+            </label>
+            <label class="field">偏移 <span class="hint">逗号分隔，依次应用</span>
+              <input id="chain-offsets" class="mono" placeholder="0x1a2b40, 0x10, 0x8" />
+            </label>
+            <label class="field">解码类型
+              <select id="chain-kind"></select>
+            </label>
+            <button class="btn" onclick="readChain(this)">读取指针链</button>
+          </div>
+          <div id="chain-result"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>批量读取</span><span class="hint">逗号或换行分隔，最多 256 个地址；读不到的地址单独报错</span></div>
+          <div class="form-grid" style="grid-template-columns: minmax(0, 2fr) minmax(0, .8fr) auto">
+            <label class="field">地址列表
+              <textarea id="batch-addrs" class="mono" rows="3" placeholder="0x70a0000000, 0x70a0000010"></textarea>
+            </label>
+            <label class="field">类型
+              <select id="batch-kind"></select>
+            </label>
+            <button class="btn" onclick="readValues(this)">批量解码</button>
+          </div>
+          <div id="batch-result"></div>
+        </div>
+
+        <div class="card">
           <div class="card-title"><span>写入内存</span><span class="hint">最多 16384 字节</span></div>
           <div class="form-grid" style="grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto">
             <label class="field">地址 (hex)
@@ -623,6 +667,83 @@ pre.hexview {
         </div>
       </section>
 
+      <!-- 数值扫描 -->
+      <section id="tab-scan" class="page">
+        <div class="page-head">
+          <div>
+            <h1>数值扫描</h1>
+            <p>按类型搜索内存中的数值。首次扫描建立候选集，之后只重读候选地址，用“变化 / 未变化”或数值比较逐步缩小范围。</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="form-grid" style="grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 96px 96px">
+            <label class="field">类型
+              <select id="scan-kind">
+                <option value="u32">u32</option>
+                <option value="i32">i32</option>
+                <option value="u64">u64</option>
+                <option value="i64">i64</option>
+                <option value="f32">f32</option>
+                <option value="f64">f64</option>
+                <option value="ptr">ptr</option>
+                <option value="u8">u8</option>
+                <option value="i8">i8</option>
+                <option value="u16">u16</option>
+                <option value="i16">i16</option>
+              </select>
+            </label>
+            <label class="field">比较
+              <select id="scan-compare" onchange="syncScanCompare()">
+                <option value="eq">等于</option>
+                <option value="ne">不等于</option>
+                <option value="gt">大于</option>
+                <option value="ge">大于等于</option>
+                <option value="lt">小于</option>
+                <option value="le">小于等于</option>
+                <option value="between">介于</option>
+                <option value="changed">变化</option>
+                <option value="unchanged">未变化</option>
+              </select>
+            </label>
+            <label class="field">数值 <span class="hint">整数可用 0x</span>
+              <input id="scan-value" class="mono" placeholder="100" />
+            </label>
+            <label class="field">上界 <span class="hint">仅“介于”</span>
+              <input id="scan-value2" class="mono" placeholder="200" />
+            </label>
+            <label class="field">限定模块 <span class="hint">仅首次扫描</span>
+              <input id="scan-module" class="mono" placeholder="libUE4.so" />
+            </label>
+            <label class="field">权限 <span class="hint">首次</span>
+              <select id="scan-perms">
+                <option value="rw">rw</option>
+                <option value="r">r</option>
+              </select>
+            </label>
+            <label class="field">最多显示
+              <input id="scan-limit" type="number" value="100" />
+            </label>
+          </div>
+          <div class="row" style="margin-top:14px;justify-content:space-between">
+            <label class="check"><input id="scan-aligned" type="checkbox" checked /> 只看按类型大小对齐的地址</label>
+            <div class="row" style="gap:8px">
+              <button class="btn" onclick="scanValue(this, false)">下次扫描</button>
+              <button class="btn primary" onclick="scanValue(this, true)">首次扫描</button>
+            </div>
+          </div>
+          <div id="scan-meta"></div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>地址</th><th>模块</th><th>权限</th><th>当前值</th><th>原始字节</th><th>操作</th></tr></thead>
+              <tbody id="scan-tbody"><tr><td colspan="6" class="empty">输入数值并执行首次扫描</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <!-- Dump -->
       <section id="tab-dumps" class="page">
         <div class="page-head">
@@ -648,10 +769,26 @@ pre.hexview {
             </label>
           </div>
           <div class="row" style="margin-top:14px;justify-content:space-between">
-            <label class="check"><input id="dump-pull" type="checkbox" checked /> 拉回本地 artifacts 并生成 mapping.json</label>
+            <div class="row" style="gap:16px">
+              <label class="check"><input id="dump-pull" type="checkbox" checked /> 拉回本地 artifacts 并生成 mapping.json</label>
+              <label class="check"><input id="dump-fixelf" type="checkbox" /> 修复拉回镜像的 ELF 程序头</label>
+            </div>
             <button class="btn primary" onclick="runDump(this)">执行 Dump</button>
           </div>
           <pre id="dump-result" class="hexview" style="display:none;margin-top:14px;max-height:220px;"></pre>
+        </div>
+
+        <div class="card table-card">
+          <div class="card-title">
+            <span>设备端 Dumps</span>
+            <button class="btn sm" onclick="loadDeviceDumps(this)">刷新</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>名称</th><th>PID</th><th>进程</th><th>模块</th><th>基址</th><th>大小</th><th>操作</th></tr></thead>
+              <tbody id="devdump-tbody"><tr><td colspan="7" class="empty">连接设备后点击“刷新”</td></tr></tbody>
+            </table>
+          </div>
         </div>
 
         <div class="card table-card">
@@ -694,8 +831,18 @@ const TAB_TITLES = {
   maps: "模块与 Maps",
   mem: "内存读写",
   aob: "AOB 扫描",
+  scan: "数值扫描",
   dumps: "Dump 与产物",
 };
+
+const VALUE_KINDS = ["ptr", "u32", "i32", "u64", "i64", "f32", "f64", "fvector3f", "fvector3d", "utf8", "utf16", "u8", "i8", "u16", "i16"];
+
+for (const id of ["chain-kind", "batch-kind"]) {
+  $(id).innerHTML = VALUE_KINDS.map((k) => `<option value="${k}">${k}</option>`).join("");
+}
+
+let agentConnected = false;
+let scanSession = null;
 
 // Theme: default follows the system preference, then persists the toggle.
 (function initTheme() {
@@ -756,7 +903,10 @@ function switchTab(name) {
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
   document.querySelectorAll(".page").forEach((t) => t.classList.toggle("active", t.id === "tab-" + name));
   $("crumb-title").textContent = TAB_TITLES[name] || name;
-  if (name === "dumps") loadArtifacts();
+  if (name === "dumps") {
+    loadArtifacts();
+    if (agentConnected) loadDeviceDumps();
+  }
 }
 
 document.querySelectorAll("#nav button").forEach((btn) => {
@@ -769,6 +919,7 @@ function updatePills(status) {
   const procPill = $("pill-proc");
   const procText = $("pill-proc-text");
   const connected = status?.agent?.connected;
+  agentConnected = !!connected;
   if (connected) {
     devPill.classList.add("online");
     const label = status.active_device?.device_model || status.active_endpoint || status.transport?.endpoint || "已连接";
@@ -796,7 +947,9 @@ async function refreshStatus() {
     renderDevices(data.discovered_devices || [], data.active_endpoint);
     if (data.agent?.connected) {
       const s = data.agent.status;
-      $("status-box").textContent = `已连接 ${data.active_endpoint || data.transport?.endpoint || ""} · ${s.os}/${s.arch} · KernelSU: ${s.ksu?.detail || "-"} · priv_sep=${s.priv_sep_active}`;
+      const versions = data.versions || {};
+      const mismatch = versions.in_sync === false ? ` · agent ${versions.agent} 与 MCP 端 ${versions.mcp_server} 版本不一致` : "";
+      $("status-box").textContent = `已连接 ${data.active_endpoint || data.transport?.endpoint || ""} · ${s.os}/${s.arch} · KernelSU: ${s.ksu?.detail || "-"} · priv_sep=${s.priv_sep_active}${mismatch}`;
     } else {
       $("status-box").textContent = data.agent?.error || "尚未连接设备";
     }
@@ -867,6 +1020,7 @@ async function selectDevice(btn) {
     const args = { device };
     if (token) args.token = token;
     const res = await callTool("select_device", args);
+    scanSession = null;
     toast(`已连接到 ${res.selected_endpoint}`);
     await refreshStatus();
   } catch (e) {
@@ -883,6 +1037,7 @@ function connectManual(btn) {
       const token = $("manual-token").value;
       if (token) args.token = token;
       const res = await callTool("select_device", args);
+      scanSession = null;
       toast(`已连接到 ${res.selected_endpoint}`);
       await refreshStatus();
     } catch (e) {
@@ -897,6 +1052,10 @@ function loadProcesses(btn) {
       const args = { limit: Number($("proc-limit").value) || 200 };
       const filter = $("proc-filter").value.trim();
       if (filter) args.filter = filter;
+      const pkg = $("proc-package").value.trim();
+      if (pkg) args.package = pkg;
+      const uid = $("proc-uid").value.trim();
+      if (uid !== "") args.uid = Number(uid);
       const data = await callTool("list_processes", args);
       $("proc-total").textContent = `共 ${data.total} 个，显示 ${(data.processes || []).length} 个`;
       const rows = data.processes || [];
@@ -917,6 +1076,7 @@ async function attachPid(pid, btn) {
   return withBusy(btn, async () => {
     try {
       const res = await callTool("select_process", { pid });
+      scanSession = null;
       toast(`已附加 PID ${res.process.pid} (${res.module_count} 个模块)`);
       await refreshStatus();
       switchTab("maps");
@@ -1027,6 +1187,60 @@ function readValue(btn) {
   });
 }
 
+function readChain(btn) {
+  return withBusy(btn, async () => {
+    const module = $("chain-module").value.trim();
+    const base = $("chain-base").value.trim();
+    if (!module === !base) return toast("起始模块与起始地址二选一", true);
+    const offsets = $("chain-offsets").value.split(/[\s,]+/).filter(Boolean);
+    const args = { kind: $("chain-kind").value, offsets };
+    if (module) {
+      // The first offset is added to the module base, the rest follow the pointers.
+      args.module = module;
+      if (offsets.length) {
+        args.module_offset = offsets[0];
+        args.offsets = offsets.slice(1);
+      }
+    } else {
+      args.base = base;
+    }
+    try {
+      const data = await callTool("read_pointer_chain", args);
+      const steps = (data.steps || []).map((s) => `${s.address} → ${s.pointer}`).join("  ·  ");
+      $("chain-result").innerHTML = `<div class="result-strip">
+        <span class="stat-chip">基址 <b>${esc(data.base)}</b>${data.base_module ? ` · ${esc(data.base_module)}` : ""}</span>
+        <span class="stat-chip">最终地址 <b>${esc(data.address)}</b></span>
+        <span class="stat-chip">${esc(data.value_kind)} = <b>${esc(JSON.stringify(data.value))}</b></span>
+      </div>${steps ? `<div class="muted mono" style="margin-top:8px;font-size:12px;word-break:break-all">${esc(steps)}</div>` : ""}`;
+      $("mem-addr").value = data.address;
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
+}
+
+function readValues(btn) {
+  return withBusy(btn, async () => {
+    const addresses = $("batch-addrs").value.split(/[\s,]+/).filter(Boolean);
+    if (!addresses.length) return toast("请输入至少一个地址", true);
+    try {
+      const data = await callTool("read_values", { addresses, kind: $("batch-kind").value });
+      const rows = data.values || [];
+      $("batch-result").innerHTML = `<div class="table-wrap" style="margin-top:12px;max-height:260px"><table>
+        <thead><tr><th>地址</th><th>值</th><th>原始字节</th></tr></thead>
+        <tbody>${rows.map((v) => `<tr>
+          <td class="mono">${esc(v.address)}</td>
+          ${v.error
+            ? `<td class="muted" colspan="2">${esc(v.error)}</td>`
+            : `<td class="mono">${esc(JSON.stringify(v.value))}</td><td class="mono muted">${esc(v.raw_hex)}</td>`}
+        </tr>`).join("")}</tbody>
+      </table></div>`;
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
+}
+
 async function writeMemory(btn) {
   const address = $("write-addr").value.trim();
   const data_hex = $("write-hex").value.trim();
@@ -1074,10 +1288,105 @@ function scanAob(btn) {
   });
 }
 
+function syncScanCompare() {
+  const compare = $("scan-compare").value;
+  $("scan-value").disabled = compare === "changed" || compare === "unchanged";
+  $("scan-value2").disabled = compare !== "between";
+}
+
+function scanValue(btn, first) {
+  if (!first && !scanSession) return toast("请先执行首次扫描", true);
+  const compare = $("scan-compare").value;
+  if (first && (compare === "changed" || compare === "unchanged")) {
+    return toast("首次扫描需要与数值比较", true);
+  }
+  return withBusy(btn, async () => {
+    try {
+      const args = { compare, limit: Number($("scan-limit").value) || 100 };
+      const value = $("scan-value").value.trim();
+      if (value) args.value = value;
+      const value2 = $("scan-value2").value.trim();
+      if (value2) args.value2 = value2;
+      if (first) {
+        args.kind = $("scan-kind").value;
+        args.perms = $("scan-perms").value;
+        args.aligned = $("scan-aligned").checked;
+        const mod = $("scan-module").value.trim();
+        if (mod) args.module = mod;
+      } else {
+        args.session = scanSession;
+      }
+      const data = await callTool("scan_value", args);
+      scanSession = data.session;
+      renderScan(data);
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
+}
+
+function renderScan(data) {
+  const hits = data.hits || [];
+  $("scan-meta").innerHTML = `<div class="result-strip">
+    <span class="stat-chip">会话 <b>${esc(data.session)}</b></span>
+    <span class="stat-chip">类型 <b>${esc(data.value_kind)}</b></span>
+    <span class="stat-chip">比较 <b>${esc(data.compare)}</b></span>
+    <span class="stat-chip">已读取 <b>${fmtSize(data.scanned_bytes)}</b></span>
+    <span class="stat-chip">候选 <b>${data.total}</b></span>
+    ${data.truncated ? `<span class="stat-chip">仅显示前 ${hits.length} 个</span>` : ""}
+    ${data.capped ? '<span class="stat-chip">候选已达 20 万上限，请用模块或权限缩小范围</span>' : ""}
+  </div>`;
+  $("scan-tbody").innerHTML = hits.length ? hits.map((h) => `<tr>
+    <td class="mono">${esc(h.address)}</td>
+    <td class="mono">${esc(h.module)}</td>
+    <td class="mono">${esc(h.perms)}</td>
+    <td class="mono">${esc(JSON.stringify(h.value))}</td>
+    <td class="mono muted">${esc(h.raw_hex)}</td>
+    <td><button class="btn sm" data-address="${esc(h.address)}" onclick="jumpMem(this.dataset.address)">查看</button></td>
+  </tr>`).join("") : `<tr><td colspan="6" class="empty">没有匹配的地址</td></tr>`;
+}
+
+function loadDeviceDumps(btn) {
+  return withBusy(btn, async () => {
+    try {
+      const data = await callTool("list_device_dumps");
+      const dumps = data.dumps || [];
+      $("devdump-tbody").innerHTML = dumps.length ? dumps.map((d) => {
+        const m = d.metadata || {};
+        return `<tr>
+          <td class="mono">${esc(d.name)}</td>
+          <td class="mono">${m.pid ?? "-"}</td>
+          <td class="wrap muted">${esc(m.process_name || "-")}</td>
+          <td class="mono">${esc(m.label || "-")}</td>
+          <td class="mono">${esc(m.base_address || "-")}</td>
+          <td class="mono">${fmtSize(d.size)}</td>
+          <td><button class="btn danger sm" data-name="${esc(d.name)}" onclick="deleteDeviceDump(this)">删除</button></td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="7" class="empty">设备上没有 Dump</td></tr>`;
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
+}
+
+function deleteDeviceDump(btn) {
+  const name = btn.dataset.name;
+  if (!confirm(`确认删除设备上的 ${name} 及其元数据？`)) return;
+  return withBusy(btn, async () => {
+    try {
+      await callTool("delete_device_dump", { name });
+      toast(`已删除 ${name}`);
+      await loadDeviceDumps();
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
+}
+
 function runDump(btn) {
   return withBusy(btn, async () => {
     try {
-      const args = { pull: $("dump-pull").checked };
+      const args = { pull: $("dump-pull").checked, fix_elf: $("dump-fixelf").checked };
       const mod = $("dump-module").value.trim();
       const start = $("dump-start").value.trim();
       const end = $("dump-end").value.trim();
@@ -1093,6 +1402,7 @@ function runDump(btn) {
       box.textContent = JSON.stringify(data, null, 2);
       toast(`Dump 完成: ${data.label} (${fmtSize(data.total_size)})`);
       await loadArtifacts();
+      await loadDeviceDumps();
     } catch (e) {
       toast(e.message, true);
     }
@@ -1147,6 +1457,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") $("mcp-modal").classList.remove("show");
 });
 
+syncScanCompare();
 refreshStatus();
 </script>
 </body>

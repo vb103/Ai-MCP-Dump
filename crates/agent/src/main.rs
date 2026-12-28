@@ -157,7 +157,7 @@ fn run() -> Result<()> {
         "probe-ksu" => ksu::prevent_escalation(),
         "list-procs" => {
             let filter = rest.first().map(String::as_str);
-            let (procs, total) = memory::list_processes(filter, 500)?;
+            let (procs, total) = memory::list_processes(filter, None, None, 500)?;
             println!(
                 "{}",
                 serde_json::to_string_pretty(&serde_json::json!({
@@ -195,7 +195,8 @@ fn run() -> Result<()> {
             );
             let pid: u32 = rest[0].parse()?;
             let module = &rest[1];
-            let dump_dir = PathBuf::from(rest.get(2).map(String::as_str).unwrap_or(DEFAULT_DUMP_DIR));
+            let dump_dir =
+                PathBuf::from(rest.get(2).map(String::as_str).unwrap_or(DEFAULT_DUMP_DIR));
             let info = memory::read_process_info(pid)?;
             let name = if !info.cmdline.is_empty() {
                 info.cmdline

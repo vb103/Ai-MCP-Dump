@@ -1,6 +1,7 @@
-use crate::{discovery::DiscoveryOptions, transport::AgentClient};
+use crate::{discovery::DiscoveryOptions, elf, transport::AgentClient};
 use ai_dump_protocol::{
-    DumpMetadata, MAX_PULL_CHUNK_BYTES, RpcPayload, RpcRequest, ValueKind, base64,
+    ChainOffset, DumpMetadata, MAX_BATCH_VALUES, MAX_PULL_CHUNK_BYTES, RpcPayload, RpcRequest,
+    ScanCompare, ValueKind, base64,
 };
 use anyhow::{Result, ensure};
 use serde_json::{Value, json};
@@ -12,7 +13,46 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-fn tool_def(name: &str, description: &str, properties: Value, required: &[&str], readonly: bool, destructive: bool) -> Value {
+const VALUE_KINDS: &[&str] = &[
+    "i8",
+    "u8",
+    "i16",
+    "u16",
+    "i32",
+    "u32",
+    "i64",
+    "u64",
+    "f32",
+    "f64",
+    "ptr",
+    "utf8",
+    "utf16",
+    "fvector3f",
+    "fvector3d",
+];
+const SCAN_KINDS: &[&str] = &[
+    "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "f32", "f64", "ptr",
+];
+const SCAN_COMPARES: &[&str] = &[
+    "eq",
+    "ne",
+    "lt",
+    "le",
+    "gt",
+    "ge",
+    "between",
+    "changed",
+    "unchanged",
+];
+
+fn tool_def(
+    name: &str,
+    description: &str,
+    properties: Value,
+    required: &[&str],
+    readonly: bool,
+    destructive: bool,
+) -> Value {
     json!({
         "name": name,
         "description": description,
@@ -68,9 +108,11 @@ pub fn list_tools() -> Value {
         ),
         tool_def(
             "list_processes",
-            "List running processes on the Android device via /proc. Optionally filter by substring match on name or cmdline.",
+            "List running processes on the Android device via /proc. Optionally filter by substring match on name or cmdline, by exact package name, or by UID.",
             json!({
-                "filter": { "type": "string", "description": "Case-insensitive substring filter." },
+                "filter": { "type": "string", "description": "Case-insensitive substring filter on name or cmdline." },
+                "package": { "type": "string", "description": "Exact package name (the cmdline up to its first ':' or space)." },
+                "uid": { "type": "integer", "minimum": 0, "description": "Only processes owned by this UID (e.g. 0 for root, 1000 for system)." },
                 "limit": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Maximum entries to return (default 200)." }
             }),
             &[],
@@ -121,13 +163,49 @@ pub fn list_tools() -> Value {
             json!({
                 "pid": { "type": "integer", "minimum": 1 },
                 "address": { "type": "string", "description": "Hex virtual address." },
-                "kind": {
-                    "type": "string",
-                    "enum": ["i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "f32", "f64", "ptr", "utf8", "utf16", "fvector3f", "fvector3d"]
-                },
+                "kind": { "type": "string", "enum": VALUE_KINDS },
                 "max_len": { "type": "integer", "minimum": 1, "maximum": 4096, "description": "Max bytes for utf8/utf16 reads." }
             }),
             &["address", "kind"],
+            true,
+            false
+        ),
+        tool_def(
+            "read_values",
+            "Read and decode the same typed value at many addresses in one call. Addresses that cannot be read report an error instead of failing the batch.",
+            json!({
+                "pid": { "type": "integer", "minimum": 1 },
+                "addresses": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "minItems": 1,
+                    "maxItems": MAX_BATCH_VALUES,
+                    "description": "Hex virtual addresses."
+                },
+                "kind": { "type": "string", "enum": VALUE_KINDS },
+                "max_len": { "type": "integer", "minimum": 1, "maximum": 4096, "description": "Max bytes for utf8/utf16 reads." }
+            }),
+            &["addresses", "kind"],
+            true,
+            false
+        ),
+        tool_def(
+            "read_pointer_chain",
+            "Walk a pointer chain and decode the value at the end. Start from 'module' (the module base, plus module_offset) or from an absolute 'base' address; each offset is added to the pointer read at the previous step. An empty offsets list reads the value at the base itself.",
+            json!({
+                "pid": { "type": "integer", "minimum": 1 },
+                "base": { "type": "string", "description": "Hex virtual address of the first pointer (mutually exclusive with 'module')." },
+                "module": { "type": "string", "description": "Module name or path substring whose load base starts the chain (mutually exclusive with 'base')." },
+                "module_offset": { "type": "string", "description": "Offset added to the module base, e.g. '0x1a2b40'." },
+                "offsets": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Offsets applied after each pointer read, e.g. ['0x10', '0x8']."
+                },
+                "kind": { "type": "string", "enum": VALUE_KINDS, "description": "Type to decode at the final address (default ptr)." },
+                "max_len": { "type": "integer", "minimum": 1, "maximum": 4096, "description": "Max bytes for utf8/utf16 reads." }
+            }),
+            &[],
             true,
             false
         ),
@@ -168,11 +246,65 @@ pub fn list_tools() -> Value {
                 "start": { "type": "string", "description": "Hex start address for range dump." },
                 "end": { "type": "string", "description": "Hex end address for range dump." },
                 "output_name": { "type": "string", "description": "Optional output filename." },
-                "pull": { "type": "boolean", "description": "Pull the dumped image and metadata to local artifacts dir." }
+                "pull": { "type": "boolean", "description": "Pull the dumped image and metadata to local artifacts dir." },
+                "fix_elf": { "type": "boolean", "description": "With pull: rewrite the ELF program headers of the pulled image so its segments point at the dumped layout (implies pull)." }
             }),
             &[],
             false,
             false
+        ),
+        tool_def(
+            "scan_value",
+            "Scan process memory for a typed value (GameGuardian-style). The first call scans the selected regions and returns a session id; later calls pass that session to re-read only the candidates and narrow them with 'changed', 'unchanged', or a value comparison.",
+            json!({
+                "pid": { "type": "integer", "minimum": 1 },
+                "kind": { "type": "string", "enum": SCAN_KINDS, "description": "Value type (required for the first scan; must match the session afterwards)." },
+                "compare": {
+                    "type": "string",
+                    "enum": SCAN_COMPARES,
+                    "description": "Comparison against 'value' (default eq); 'changed' / 'unchanged' compare with the previous scan and are only valid with a session."
+                },
+                "value": { "type": "string", "description": "Value to compare against; hex with 0x prefix for integers." },
+                "value2": { "type": "string", "description": "Upper bound for compare 'between'." },
+                "module": { "type": "string", "description": "First scan only: restrict to mappings whose path contains this substring." },
+                "perms": { "type": "string", "description": "First scan only: permission filter (default 'r'; use 'rw' for heap and stack data)." },
+                "start": { "type": "string", "description": "First scan only: hex lower bound." },
+                "end": { "type": "string", "description": "First scan only: hex upper bound." },
+                "aligned": { "type": "boolean", "description": "First scan only: only consider addresses aligned to the value size (default true)." },
+                "session": { "type": "string", "description": "Session id returned by the first scan." },
+                "limit": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Maximum hits to return (default 100); 'total' counts all candidates." }
+            }),
+            &[],
+            true,
+            false
+        ),
+        tool_def(
+            "fix_elf",
+            "Rewrite the ELF header and program header table of a dumped image so that loaders and disassemblers see the dumped layout. The section header table, which a memory dump does not contain, is cleared. The file is rewritten in place.",
+            json!({
+                "path": { "type": "string", "description": "Path to the dumped image." }
+            }),
+            &["path"],
+            false,
+            false
+        ),
+        tool_def(
+            "list_device_dumps",
+            "List the memory dumps stored in the agent's dump directory on the device, with their mapping metadata.",
+            json!({}),
+            &[],
+            true,
+            false
+        ),
+        tool_def(
+            "delete_device_dump",
+            "Delete a dump and its metadata from the agent's dump directory on the device. Use list_device_dumps for the names.",
+            json!({
+                "name": { "type": "string", "description": "Dump file name as listed by list_device_dumps (without the .meta.json suffix)." }
+            }),
+            &["name"],
+            false,
+            true
         ),
         tool_def(
             "list_artifacts",
@@ -256,6 +388,7 @@ pub fn call_tool(
                 Ok(other) => json!({ "connected": true, "status": other }),
                 Err(e) => json!({ "connected": false, "error": e.to_string() }),
             };
+            let agent_version = agent["status"]["version"].as_str();
             Ok(json!({
                 "service": "ai-mcp-dump",
                 "version": env!("CARGO_PKG_VERSION"),
@@ -266,11 +399,18 @@ pub fn call_tool(
                 "adb_devices": devices,
                 "artifacts_dir": artifacts_dir.to_string_lossy(),
                 "agent": agent,
+                "versions": {
+                    "mcp_server": env!("CARGO_PKG_VERSION"),
+                    "agent": agent_version,
+                    "in_sync": agent_version.map(|v| v == env!("CARGO_PKG_VERSION")),
+                },
             }))
         }
         "list_processes" => {
             let req = RpcRequest::ListProcesses {
                 filter: opt_str(map, "filter")?,
+                package: opt_str(map, "package")?,
+                uid: opt_u32(map, "uid")?,
                 limit: opt_usize(map, "limit")?,
             };
             Ok(serde_json::to_value(client.call(&req)?)?)
@@ -314,6 +454,66 @@ pub fn call_tool(
             };
             Ok(serde_json::to_value(client.call(&req)?)?)
         }
+        "read_values" => {
+            let addresses = map
+                .get("addresses")
+                .and_then(Value::as_array)
+                .ok_or_else(|| {
+                    anyhow::anyhow!("argument 'addresses' must be an array of hex strings")
+                })?;
+            ensure!(
+                !addresses.is_empty() && addresses.len() <= MAX_BATCH_VALUES,
+                "addresses must hold 1 to {MAX_BATCH_VALUES} entries"
+            );
+            let addresses = addresses
+                .iter()
+                .map(|a| {
+                    a.as_str()
+                        .map(str::to_owned)
+                        .ok_or_else(|| anyhow::anyhow!("addresses entries must be hex strings"))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let req = RpcRequest::ReadValues {
+                pid: opt_u32(map, "pid")?,
+                addresses,
+                kind: parse_kind(map, "kind")?,
+                max_len: opt_usize(map, "max_len")?,
+            };
+            Ok(serde_json::to_value(client.call(&req)?)?)
+        }
+        "read_pointer_chain" => {
+            let offsets = match map.get("offsets") {
+                None | Some(Value::Null) => Vec::new(),
+                Some(Value::Array(items)) => items
+                    .iter()
+                    .map(|o| {
+                        serde_json::from_value::<ChainOffset>(o.clone()).map_err(|e| {
+                            anyhow::anyhow!("offsets entries must be integers or strings: {e}")
+                        })
+                    })
+                    .collect::<Result<Vec<_>>>()?,
+                Some(_) => anyhow::bail!("argument 'offsets' must be an array"),
+            };
+            let base = opt_str(map, "base")?;
+            let module = opt_str(map, "module")?;
+            ensure!(
+                base.is_some() != module.is_some(),
+                "provide exactly one of 'base' or 'module'"
+            );
+            let req = RpcRequest::ReadPointerChain {
+                pid: opt_u32(map, "pid")?,
+                base,
+                module,
+                module_offset: opt_str(map, "module_offset")?.map(ChainOffset::Text),
+                offsets,
+                kind: match map.get("kind") {
+                    None | Some(Value::Null) => ValueKind::Ptr,
+                    Some(_) => parse_kind(map, "kind")?,
+                },
+                max_len: opt_usize(map, "max_len")?,
+            };
+            Ok(serde_json::to_value(client.call(&req)?)?)
+        }
         "write_memory" => {
             let req = RpcRequest::WriteMemory {
                 pid: opt_u32(map, "pid")?,
@@ -334,8 +534,30 @@ pub fn call_tool(
             };
             Ok(serde_json::to_value(client.call(&req)?)?)
         }
+        "scan_value" => {
+            let compare = match map.get("compare") {
+                None | Some(Value::Null) => ScanCompare::Eq,
+                Some(v) => serde_json::from_value::<ScanCompare>(v.clone())?,
+            };
+            let req = RpcRequest::ScanValue {
+                pid: opt_u32(map, "pid")?,
+                kind: opt_kind(map, "kind")?,
+                compare,
+                value: opt_str(map, "value")?,
+                value2: opt_str(map, "value2")?,
+                module: opt_str(map, "module")?,
+                perms: opt_str(map, "perms")?,
+                start: opt_str(map, "start")?,
+                end: opt_str(map, "end")?,
+                session: opt_str(map, "session")?,
+                aligned: opt_bool(map, "aligned")?,
+                limit: opt_usize(map, "limit")?,
+            };
+            Ok(serde_json::to_value(client.call(&req)?)?)
+        }
         "dump_module" => {
-            let pull = opt_bool(map, "pull")?.unwrap_or(false);
+            let fix_elf = opt_bool(map, "fix_elf")?.unwrap_or(false);
+            let pull = fix_elf || opt_bool(map, "pull")?.unwrap_or(false);
             let req = RpcRequest::DumpModule {
                 pid: opt_u32(map, "pid")?,
                 module: opt_str(map, "module")?,
@@ -351,15 +573,34 @@ pub fn call_tool(
                 let local_dir = pull_dump(client, &meta, artifacts_dir)?;
                 result["local_dir"] = json!(local_dir.to_string_lossy());
                 result["local_file"] = json!(local_dir.join(&meta.label).to_string_lossy());
+                if fix_elf {
+                    // The dump itself is kept even when the image turns out not to be an ELF.
+                    result["elf_repair"] = match fix_elf_file(&local_dir.join(&meta.label)) {
+                        Ok(report) => json!({ "ok": true, "report": report }),
+                        Err(e) => json!({ "ok": false, "error": e.to_string() }),
+                    };
+                }
             }
             Ok(result)
+        }
+        "fix_elf" => fix_elf_file(&PathBuf::from(req_str(map, "path")?)),
+        "list_device_dumps" => Ok(serde_json::to_value(client.call(&RpcRequest::ListDumps)?)?),
+        "delete_device_dump" => {
+            let name = req_str(map, "name")?;
+            Ok(serde_json::to_value(
+                client.call(&RpcRequest::DeleteDump { name })?,
+            )?)
         }
         "list_artifacts" => list_local_artifacts(artifacts_dir),
         other => anyhow::bail!("unknown tool: {other}"),
     }
 }
 
-fn pull_dump(client: &mut AgentClient, meta: &DumpMetadata, artifacts_dir: &Path) -> Result<PathBuf> {
+fn pull_dump(
+    client: &mut AgentClient,
+    meta: &DumpMetadata,
+    artifacts_dir: &Path,
+) -> Result<PathBuf> {
     let ts = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -431,6 +672,24 @@ fn list_local_artifacts(artifacts_dir: &Path) -> Result<Value> {
     }))
 }
 
+fn fix_elf_file(image: &Path) -> Result<Value> {
+    let mut bytes = fs::read(image)?;
+    let report = elf::repair_elf(&mut bytes)?;
+    fs::write(image, &bytes)?;
+    Ok(serde_json::to_value(report)?)
+}
+
+fn parse_kind(map: &serde_json::Map<String, Value>, key: &str) -> Result<ValueKind> {
+    opt_kind(map, key)?.ok_or_else(|| anyhow::anyhow!("missing required argument '{key}'"))
+}
+
+fn opt_kind(map: &serde_json::Map<String, Value>, key: &str) -> Result<Option<ValueKind>> {
+    match map.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => Ok(Some(serde_json::from_value::<ValueKind>(v.clone())?)),
+    }
+}
+
 fn req_str(map: &serde_json::Map<String, Value>, key: &str) -> Result<String> {
     opt_str(map, key)?.ok_or_else(|| anyhow::anyhow!("missing required argument '{key}'"))
 }
@@ -455,9 +714,9 @@ fn opt_u64(map: &serde_json::Map<String, Value>, key: &str) -> Result<Option<u64
     match map.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::Number(n)) => {
-            let v = n
-                .as_u64()
-                .ok_or_else(|| anyhow::anyhow!("argument '{key}' must be a non-negative integer"))?;
+            let v = n.as_u64().ok_or_else(|| {
+                anyhow::anyhow!("argument '{key}' must be a non-negative integer")
+            })?;
             Ok(Some(v))
         }
         Some(_) => anyhow::bail!("argument '{key}' must be an integer"),
@@ -485,9 +744,9 @@ fn opt_usize(map: &serde_json::Map<String, Value>, key: &str) -> Result<Option<u
     match map.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::Number(n)) => {
-            let v = n
-                .as_u64()
-                .ok_or_else(|| anyhow::anyhow!("argument '{key}' must be a non-negative integer"))?;
+            let v = n.as_u64().ok_or_else(|| {
+                anyhow::anyhow!("argument '{key}' must be a non-negative integer")
+            })?;
             Ok(Some(usize::try_from(v)?))
         }
         Some(_) => anyhow::bail!("argument '{key}' must be an integer"),

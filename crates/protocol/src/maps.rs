@@ -95,6 +95,21 @@ fn parse_map_line(line: &str) -> Option<MapEntry> {
     })
 }
 
+/// Returns the load base of the first module whose path contains `needle` (case-insensitive),
+/// together with its file name.
+pub fn resolve_base_address(entries: &[MapEntry], needle: &str) -> Option<(u64, String)> {
+    let lower = needle.to_ascii_lowercase();
+    entries
+        .iter()
+        .filter(|e| !e.path.is_empty() && !e.path.starts_with('['))
+        .find(|e| e.path.to_ascii_lowercase().contains(&lower))
+        .map(|e| {
+            let clean = e.path.strip_suffix(" (deleted)").unwrap_or(&e.path);
+            let name = clean.rsplit('/').next().unwrap_or(clean).to_owned();
+            (e.start, name)
+        })
+}
+
 /// Groups file-backed map entries by path into module ranges.
 pub fn summarize_modules(entries: &[MapEntry]) -> Vec<ModuleSummary> {
     let mut by_path: BTreeMap<String, ModuleSummary> = BTreeMap::new();
@@ -159,5 +174,11 @@ mod tests {
         assert_eq!(mods[0].total_size, 0x18000);
         assert_eq!(mods[0].segments, 3);
         assert!(mods[0].has_exec);
+
+        assert_eq!(
+            resolve_base_address(&entries, "libue4"),
+            Some((0x70a0000000, "libUE4.so".to_owned()))
+        );
+        assert_eq!(resolve_base_address(&entries, "libil2cpp"), None);
     }
 }

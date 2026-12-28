@@ -1,4 +1,5 @@
 mod discovery;
+mod elf;
 mod tools;
 mod transport;
 mod web;
@@ -23,7 +24,8 @@ const INSTRUCTIONS: &str = "\
 In LAN / PC hotspot mode, call discover_devices first to list online Android devices flashed with the Ai-MCP-Dump module, then call select_device to choose which device to inspect. \
 Use dump_status to verify the active connection (LAN or AltDusB/ADB) and agent state. \
 Call list_processes and select_process to attach a target PID, then inspect regions with list_maps (summarize=true for module bases). \
-Use read_memory, read_value, scan_aob, and dump_module (pull=true to save locally with mapping.json) for analysis. \
+Use read_memory, read_value, read_values, read_pointer_chain, scan_aob, scan_value (pass the returned session to narrow the candidates with changed / unchanged / value comparisons), and dump_module (pull=true to save locally with mapping.json, fix_elf=true to rewrite the ELF program headers) for analysis. \
+list_device_dumps and delete_device_dump manage images stored on the device. \
 All memory addresses are hex strings (e.g. '0x70a0000000'). \
 Confirm before calling write_memory.";
 
@@ -240,13 +242,7 @@ fn run_web_cli(args: &[String]) -> Result<()> {
         default_endpoint: tcp,
     };
     let client = AgentClient::new(transport, discovery_port, token);
-    web::run_web_server(
-        &host,
-        port,
-        client,
-        artifacts_dir,
-        open_browser,
-    )
+    web::run_web_server(&host, port, client, artifacts_dir, open_browser)
 }
 
 fn handle_request(req: &Value, client: &mut AgentClient, artifacts_dir: &PathBuf) -> Option<Value> {
@@ -271,7 +267,10 @@ fn handle_request(req: &Value, client: &mut AgentClient, artifacts_dir: &PathBuf
         "tools/list" => Ok(json!({ "tools": tools::list_tools() })),
         "tools/call" => {
             let name = params.get("name").and_then(Value::as_str).unwrap_or("");
-            let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            let args = params
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
             match tools::call_tool(name, &args, client, artifacts_dir) {
                 Ok(data) => Ok(json!({
                     "content": [{

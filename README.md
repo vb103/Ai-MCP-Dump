@@ -27,7 +27,7 @@ AI 客户端 (Claude / Cursor / 其他支持 stdio MCP 的客户端)
         │  MCP 2024-11-05 (stdio JSON Lines)
         ▼
 crates/mcp-server (PC 端 ai-dump-mcp)
-  - 12 个内存检查与 Dump 工具 + 本地 artifact/mapping.json 管理
+  - 18 个内存检查与 Dump 工具 + 本地 artifact/mapping.json 管理
   - 传输层: lan (PC 热点/局域网 UDP 自动发现 + 多设备切换) / adb-stdio (exec-out) / adb-forward / tcp
         │  局域网 TCP (可选 token) 或 AltDusB TLS 1.3 / vsock / Unix / USB 通道
         ▼
@@ -72,7 +72,7 @@ cargo build --release -p ai-dump-mcp
 .\target\release\ai-dump-mcp.exe web --open
 ```
 
-支持设备发现与卡片切换、进程附加、Maps / 模块汇总、Hex/ASCII 内存读取与类型解码、内存写入、AOB 特征码扫描、模块/区间 Dump 与产物下载，以及一键复制当前设备对应的 MCP 配置 JSON。
+支持设备发现与卡片切换、进程附加、Maps / 模块汇总、Hex/ASCII 内存读取与类型解码、指针链与批量读取、内存写入、AOB 特征码扫描、数值扫描（首次扫描 + 逐次筛选）、模块/区间 Dump、设备端 Dump 管理与产物下载，以及一键复制当前设备对应的 MCP 配置 JSON。
 
 ## 使用方式 A：PC 移动热点 / 局域网多设备自动发现（推荐）
 
@@ -140,14 +140,20 @@ cargo build --release -p ai-dump-mcp
 | `discover_devices` | 在 PC 移动热点 / 局域网广播发现所有在线 Android 设备（支持 `--scan-subnet` / `subnet` 兜底） |
 | `select_device` | 动态切换当前目标设备（接受 `device_id`、型号关键字、IP 或 `IP:PORT`） |
 | `dump_status` | 查看传输状态、当前选中设备、已发现设备列表、ADB/AltDusB 设备与 KernelSU 信息 |
-| `list_processes` | 枚举设备进程（支持 `filter` 过滤） |
+| `list_processes` | 枚举设备进程（支持 `filter` 子串、`package` 精确包名、`uid` 过滤） |
 | `select_process` | 按 PID 或名称选中目标进程 |
 | `list_maps` | 查询 `/proc/<pid>/maps`（支持权限/路径过滤、分页与 `summarize` 模块汇总） |
 | `read_memory` | 读取原始内存字节（最多 64 KiB，返回 hex、ASCII 预览和 base64） |
 | `read_value` | 按类型读取（`i8..i64`、`u8..u64`、`f32`、`f64`、`ptr`、`utf8`、`utf16`、`fvector3f`、`fvector3d`） |
+| `read_values` | 一次按类型读取多个地址（最多 256 个），读不到的地址单独报错 |
+| `read_pointer_chain` | 指针链读取：从模块基址（可加 `module_offset`）或绝对地址出发，逐级读指针加偏移，解码最终地址的值 |
 | `write_memory` | 写入十六进制字节（最多 16 KiB） |
 | `scan_aob` | 跨分片 AOB 特征码扫描（支持 `??` 通配符、模块/权限/区间过滤） |
-| `dump_module` | Dump 模块或 `[start, end)` 区间到设备磁盘；`pull=true` 时分片拉回本地并生成 `mapping.json` |
+| `scan_value` | 按类型扫描数值（`eq/ne/lt/le/gt/ge/between`）；首次扫描返回 `session`，后续传入 `session` 只重读候选并支持 `changed/unchanged` 筛选 |
+| `dump_module` | Dump 模块或 `[start, end)` 区间到设备磁盘；`pull=true` 时分片拉回本地并生成 `mapping.json`，`fix_elf=true` 时修复拉回镜像的 ELF 程序头 |
+| `fix_elf` | 修复本地 Dump 镜像的 ELF 程序头（就地重写） |
+| `list_device_dumps` | 列出设备端 Dump 目录中的镜像及其元数据 |
+| `delete_device_dump` | 删除设备端指定的 Dump 及其元数据 |
 | `list_artifacts` | 查看本地保存的 Dump 会话与元数据 |
 
 ## Android CLI
@@ -163,7 +169,7 @@ ai-dump-agent dump <PID> libUE4.so /data/adb/aimcpdump/dumps
 ## 边界说明
 
 - 内存读取不冻结目标进程，不保证原子快照。
-- Dump 出来的运行时镜像保留虚拟地址偏移对齐（不可读页以零填充），不是磁盘原始 ELF，不保证可直接执行。
-- 默认 `dump_module` 单次上限为 512 MiB；`read_memory` 上限为 64 KiB；`write_memory` 上限为 16 KiB。
+- Dump 出来的运行时镜像保留虚拟地址偏移对齐（不可读页以零填充），不是磁盘原始 ELF，不保证可直接执行；`fix_elf` 会把程序头改写为该镜像的布局并清空节头表，段内数据仍按内存中的样子保留。
+- 默认 `dump_module` 单次上限为 512 MiB；`read_memory` 上限为 64 KiB；`write_memory` 上限为 16 KiB；`read_values` 单次最多 256 个地址；`scan_value` 的候选集上限为 20 万个地址。
 - `adb-stdio` 模式依赖 `exec-out` 保持二进制通道无 CRLF 改写；使用 `su -c` 时需在 KernelSU 授权 shell。若已启用 AltDusB `adb root`，可传入 `--no-su`。
 - 当前实现聚焦通用内存读写、maps、AOB 扫描与模块/SO Dump，不含 UE4/UE5 反射 SDK 解析。
