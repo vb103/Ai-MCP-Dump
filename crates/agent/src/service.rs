@@ -17,11 +17,11 @@ use std::{
 
 pub type SharedTarget = Arc<Mutex<Option<(u32, String)>>>;
 
+/// Shared by all client connections; the selected target process is global to the daemon,
+/// so a reconnecting client keeps its selection.
 pub struct AgentService {
     dump_dir: PathBuf,
     priv_sep_active: bool,
-    active_pid: Option<u32>,
-    active_name: Option<String>,
     shared_target: SharedTarget,
     token: Option<String>,
     pub stop_requested: AtomicBool,
@@ -37,8 +37,6 @@ impl AgentService {
         Self {
             dump_dir,
             priv_sep_active,
-            active_pid: None,
-            active_name: None,
             shared_target,
             token: token.filter(|s| !s.is_empty()),
             stop_requested: AtomicBool::new(false),
@@ -49,7 +47,7 @@ impl AgentService {
         self.token.is_some()
     }
 
-    pub fn handle_authed(&mut self, req: RpcRequest, authenticated: &mut bool) -> RpcResponse {
+    pub fn handle_authed(&self, req: RpcRequest, authenticated: &mut bool) -> RpcResponse {
         if let RpcRequest::Auth { token } = req {
             return match &self.token {
                 None => {
@@ -82,27 +80,36 @@ impl AgentService {
         }
     }
 
-    fn resolve_pid(&self, requested: Option<u32>) -> Result<u32> {
-        requested
-            .or(self.active_pid)
-            .ok_or_else(|| anyhow::anyhow!("no target pid selected; call select_process or pass pid"))
+    fn active_target(&self) -> Option<(u32, String)> {
+        self.shared_target.lock().ok().and_then(|g| g.clone())
     }
 
-    fn dispatch(&mut self, req: RpcRequest) -> Result<RpcPayload> {
+    fn resolve_pid(&self, requested: Option<u32>) -> Result<u32> {
+        requested
+            .or_else(|| self.active_target().map(|(pid, _)| pid))
+            .ok_or_else(|| {
+                anyhow::anyhow!("no target pid selected; call select_process or pass pid")
+            })
+    }
+
+    fn dispatch(&self, req: RpcRequest) -> Result<RpcPayload> {
         match req {
             RpcRequest::Auth { .. } => Ok(RpcPayload::AuthOk),
             RpcRequest::Ping => Ok(RpcPayload::Pong),
-            RpcRequest::Status => Ok(RpcPayload::Status(AgentStatus {
-                version: env!("CARGO_PKG_VERSION").to_owned(),
-                arch: std::env::consts::ARCH.to_owned(),
-                os: std::env::consts::OS.to_owned(),
-                uid: ksu::current_uid(),
-                priv_sep_active: self.priv_sep_active,
-                ksu: ksu::query_status(false),
-                active_pid: self.active_pid,
-                active_name: self.active_name.clone(),
-                dump_dir: self.dump_dir.to_string_lossy().into_owned(),
-            })),
+            RpcRequest::Status => {
+                let active = self.active_target();
+                Ok(RpcPayload::Status(AgentStatus {
+                    version: env!("CARGO_PKG_VERSION").to_owned(),
+                    arch: std::env::consts::ARCH.to_owned(),
+                    os: std::env::consts::OS.to_owned(),
+                    uid: ksu::current_uid(),
+                    priv_sep_active: self.priv_sep_active,
+                    ksu: ksu::query_status(false),
+                    active_pid: active.as_ref().map(|(pid, _)| *pid),
+                    active_name: active.map(|(_, name)| name),
+                    dump_dir: self.dump_dir.to_string_lossy().into_owned(),
+                }))
+            }
             RpcRequest::Stop => {
                 self.stop_requested.store(true, Ordering::Release);
                 Ok(RpcPayload::Ack {
@@ -119,12 +126,12 @@ impl AgentService {
                     p
                 } else if let Some(ref n) = name {
                     let (matches, _) = memory::list_processes(Some(n), 20)?;
-                    let exact = matches
-                        .iter()
-                        .find(|p| p.name.eq_ignore_ascii_case(n) || p.cmdline.eq_ignore_ascii_case(n));
-                    let chosen = exact.or_else(|| matches.first()).ok_or_else(|| {
-                        anyhow::anyhow!("no process matched name '{n}'")
-                    })?;
+                    let exact = matches.iter().find(|p| {
+                        p.name.eq_ignore_ascii_case(n) || p.cmdline.eq_ignore_ascii_case(n)
+                    });
+                    let chosen = exact
+                        .or_else(|| matches.first())
+                        .ok_or_else(|| anyhow::anyhow!("no process matched name '{n}'"))?;
                     chosen.pid
                 } else {
                     anyhow::bail!("provide pid or name");
@@ -138,8 +145,6 @@ impl AgentService {
                 } else {
                     info.name.clone()
                 };
-                self.active_pid = Some(info.pid);
-                self.active_name = Some(display_name.clone());
                 if let Ok(mut guard) = self.shared_target.lock() {
                     *guard = Some((info.pid, display_name));
                 }

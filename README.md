@@ -27,7 +27,7 @@ AI 客户端 (Claude / Cursor / 其他支持 stdio MCP 的客户端)
         │  MCP 2024-11-05 (stdio JSON Lines)
         ▼
 crates/mcp-server (PC 端 ai-dump-mcp)
-  - 10 个内存检查与 Dump 工具 + 本地 artifact/mapping.json 管理
+  - 12 个内存检查与 Dump 工具 + 本地 artifact/mapping.json 管理
   - 传输层: lan (PC 热点/局域网 UDP 自动发现 + 多设备切换) / adb-stdio (exec-out) / adb-forward / tcp
         │  局域网 TCP (可选 token) 或 AltDusB TLS 1.3 / vsock / Unix / USB 通道
         ▼
@@ -166,4 +166,4 @@ ai-dump-agent dump <PID> libUE4.so /data/adb/aimcpdump/dumps
 - Dump 出来的运行时镜像保留虚拟地址偏移对齐（不可读页以零填充），不是磁盘原始 ELF，不保证可直接执行。
 - 默认 `dump_module` 单次上限为 512 MiB；`read_memory` 上限为 64 KiB；`write_memory` 上限为 16 KiB。
 - `adb-stdio` 模式依赖 `exec-out` 保持二进制通道无 CRLF 改写；使用 `su -c` 时需在 KernelSU 授权 shell。若已启用 AltDusB `adb root`，可传入 `--no-su`。
-- 当前实现聚焦通用内存读写、maps、AOB 扫描与模块/SO Dump，不含 UE4/UE5 反射 SDK 解析与 WebUI。
+- 当前实现聚焦通用内存读写、maps、AOB 扫描与模块/SO Dump，不含 UE4/UE5 反射 SDK 解析。

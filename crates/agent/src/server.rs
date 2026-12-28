@@ -29,18 +29,18 @@ use std::{
 
 pub fn run_stdio(dump_dir: PathBuf) -> Result<()> {
     let target: SharedTarget = Arc::new(Mutex::new(None));
-    let mut service = AgentService::new(dump_dir, false, target, None);
+    let service = AgentService::new(dump_dir, false, target, None);
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut reader = stdin.lock();
     let mut writer = stdout.lock();
-    serve_stream(&mut reader, &mut writer, &mut service, false)
+    serve_stream(&mut reader, &mut writer, &service, false)
 }
 
 fn serve_stream<R: Read, W: Write>(
     reader: &mut R,
     writer: &mut W,
-    service: &mut AgentService,
+    service: &AgentService,
     require_auth: bool,
 ) -> Result<()> {
     let mut authenticated = !require_auth;
@@ -177,18 +177,21 @@ pub fn run_daemon(
 
     let shared_target: SharedTarget = Arc::new(Mutex::new(None));
     let stop_flag = Arc::new(AtomicBool::new(false));
-    let mut service = AgentService::new(
+    let service = Arc::new(AgentService::new(
         dump_dir,
         priv_sep,
         shared_target.clone(),
         config.token.clone(),
-    );
+    ));
 
     let tcp_listener = if config.lan_tcp {
         let addr = format!("{}:{}", config.bind_addr, config.tcp_port);
         let l = TcpListener::bind(&addr)?;
         l.set_nonblocking(true)?;
-        eprintln!("ai-dump-agent listening on unix:{} and tcp:{addr}", socket_path.display());
+        eprintln!(
+            "ai-dump-agent listening on unix:{} and tcp:{addr}",
+            socket_path.display()
+        );
         Some((l, config.tcp_port))
     } else {
         eprintln!("ai-dump-agent listening on unix:{}", socket_path.display());
@@ -215,20 +218,25 @@ pub fn run_daemon(
         if let Ok((stream, _)) = listener.accept() {
             let _ = stream.set_nonblocking(false);
             // Local Unix socket is 0600 (root-only), so it does not require LAN token auth.
-            let fd = stream.as_raw_fd();
-            handle_client_fd(fd, stream, &mut service, priv_sep, false);
+            let service = service.clone();
+            thread::spawn(move || {
+                let fd = stream.as_raw_fd();
+                handle_client_fd(fd, stream, &service, priv_sep, false);
+            });
             continue;
         }
         if let Some((ref tl, _)) = tcp_listener {
             if let Ok((stream, peer)) = tl.accept() {
                 let _ = stream.set_nonblocking(false);
                 let _ = stream.set_nodelay(true);
-                let _ = stream.set_read_timeout(Some(Duration::from_secs(60)));
                 let _ = stream.set_write_timeout(Some(Duration::from_secs(30)));
                 let require_auth = service.requires_auth();
                 eprintln!("lan client connected from {peer} (auth_required={require_auth})");
-                let fd = stream.as_raw_fd();
-                handle_client_fd(fd, stream, &mut service, priv_sep, require_auth);
+                let service = service.clone();
+                thread::spawn(move || {
+                    let fd = stream.as_raw_fd();
+                    handle_client_fd(fd, stream, &service, priv_sep, require_auth);
+                });
                 continue;
             }
         }
@@ -247,7 +255,7 @@ pub fn run_daemon(
 fn handle_client_fd<S: Read + Write>(
     client_raw: i32,
     mut stream: S,
-    service: &mut AgentService,
+    service: &AgentService,
     priv_sep: bool,
     require_auth: bool,
 ) where
@@ -332,12 +340,12 @@ pub fn run_daemon(
 
     let shared_target: SharedTarget = Arc::new(Mutex::new(None));
     let stop_flag = Arc::new(AtomicBool::new(false));
-    let mut service = AgentService::new(
+    let service = Arc::new(AgentService::new(
         dump_dir,
         false,
         shared_target.clone(),
         config.token.clone(),
-    );
+    ));
 
     let discovery_handle = if config.discovery {
         spawn_discovery_responder(&config, config.tcp_port, shared_target, stop_flag.clone()).ok()
@@ -351,9 +359,12 @@ pub fn run_daemon(
                 let _ = stream.set_nonblocking(false);
                 let _ = stream.set_nodelay(true);
                 let require_auth = service.requires_auth();
-                if let Ok(mut writer) = stream.try_clone() {
-                    let _ = serve_stream(&mut stream, &mut writer, &mut service, require_auth);
-                }
+                let service = service.clone();
+                thread::spawn(move || {
+                    if let Ok(mut writer) = stream.try_clone() {
+                        let _ = serve_stream(&mut stream, &mut writer, &service, require_auth);
+                    }
+                });
             }
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
                 thread::sleep(Duration::from_millis(20));

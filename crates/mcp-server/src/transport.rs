@@ -9,6 +9,12 @@ use std::{
     time::Duration,
 };
 
+fn is_timeout(err: &anyhow::Error) -> bool {
+    err.chain()
+        .filter_map(|e| e.downcast_ref::<std::io::Error>())
+        .any(|e| matches!(e.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock))
+}
+
 #[derive(Debug, Clone)]
 pub enum TransportConfig {
     Lan {
@@ -253,7 +259,8 @@ impl AgentClient {
             .map_err(|_| anyhow::anyhow!("invalid TCP endpoint '{addr}'"))?;
         let stream = TcpStream::connect_timeout(&sock_addr, Duration::from_secs(5))?;
         let _ = stream.set_nodelay(true);
-        let _ = stream.set_read_timeout(Some(Duration::from_secs(60)));
+        // Large dump_module / scan_aob calls run for minutes on the device.
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(600)));
         let _ = stream.set_write_timeout(Some(Duration::from_secs(30)));
         let mut conn = Connection::Tcp(stream);
         if let Some(tok) = token.filter(|s| !s.is_empty()) {
@@ -353,7 +360,20 @@ impl AgentClient {
             Ok(r) => r,
             Err(first_err) => {
                 self.disconnect();
-                return Err(first_err);
+                // A stale connection (agent restarted, idle socket closed) fails fast with
+                // EOF/reset; reconnect once. Timeouts mean the agent is still working, and
+                // writes must not be replayed.
+                if is_timeout(&first_err) || matches!(req, RpcRequest::WriteMemory { .. }) {
+                    return Err(first_err);
+                }
+                self.connect()?;
+                match self.conn.as_mut().unwrap().roundtrip(req) {
+                    Ok(r) => r,
+                    Err(err) => {
+                        self.disconnect();
+                        return Err(err);
+                    }
+                }
             }
         };
         match resp {
