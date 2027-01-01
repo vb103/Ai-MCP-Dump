@@ -17,6 +17,9 @@
 
 </div>
 
+<img width="1280" height="671" alt="image" src="https://github.com/user-attachments/assets/5aa148a9-a858-4f74-bd1b-501e9dcc2901" />
+<img width="1280" height="670" alt="image" src="https://github.com/user-attachments/assets/26dd966d-0c14-4538-bc88-3f6db8c55310" />
+
 
 基于 Rust 的双端 Android 内存检查与 Dump 工具，结合 [LSPosed/AltDusB](https://github.com/LSPosed/AltDusB) 的加密 ADB/KernelSU 架构与 [DreamFekk/Andriod_UnrealMemoryTools_Mcp](https://github.com/DreamFekk/Andriod_UnrealMemoryTools_Mcp) 的 MCP 工具链设计。
 
